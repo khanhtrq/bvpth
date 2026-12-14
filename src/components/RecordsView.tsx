@@ -3,6 +3,7 @@ import {
   Activity,
   AlertTriangle,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   Clock,
   Download,
@@ -13,6 +14,7 @@ import {
   Printer,
   Shield,
   Stethoscope,
+  Trash2,
   User,
 } from 'lucide-react';
 import {
@@ -20,6 +22,7 @@ import {
   LabCategory,
   OutpatientRecord,
   PulmonaryLabResult,
+  PulmonaryScores,
   StaffAccount,
   VisitLogEntry,
   VisitStatus,
@@ -41,6 +44,7 @@ import {
   formatDateVN,
 } from '../utils/medical';
 import { VitalTrendChart } from './VitalTrendChart';
+import { PulmonaryAssessmentPanel } from './PulmonaryAssessmentPanel';
 
 interface RecordsViewProps {
   patients: OutpatientRecord[];
@@ -48,6 +52,7 @@ interface RecordsViewProps {
   currentUser: StaffAccount;
   initialSelectedId: string | null;
   onUpdatePatient: (updated: OutpatientRecord) => void;
+  onDeletePatient: (patientId: string) => void;
   onPrintPatient: (patient: OutpatientRecord) => void;
   onSelectForVitals: (patientId: string) => void;
   onNavigateReception: () => void;
@@ -57,6 +62,7 @@ type EmrTab =
   | 'admin'
   | 'vitals'
   | 'labs'
+  | 'scores'
   | 'doctor'
   | 'nursing'
   | 'timeline';
@@ -67,6 +73,7 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
   currentUser,
   initialSelectedId,
   onUpdatePatient,
+  onDeletePatient,
   onPrintPatient,
   onSelectForVitals,
   onNavigateReception,
@@ -321,6 +328,48 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
     setLabAbnormal(false);
   };
 
+  const handleDeleteLab = (labId: string) => {
+    if (!activePatient || !perms.canAddLabs) return;
+    const removed = activePatient.labResults.find((l) => l.id === labId);
+    onUpdatePatient({
+      ...activePatient,
+      labResults: activePatient.labResults.filter((l) => l.id !== labId),
+      visitLogs: removed
+        ? [
+            {
+              id: `log-${Date.now()}`,
+              date: TODAY_ISO,
+              type: 'can_lam_sang',
+              author: currentUser.fullName,
+              summary: `Xóa kết quả CLS nhập nhầm: ${removed.testName} (${removed.result}).`,
+            },
+            ...activePatient.visitLogs,
+          ]
+        : activePatient.visitLogs,
+    });
+  };
+
+  const handleSaveScores = (scores: PulmonaryScores, summaryLog: string) => {
+    if (!activePatient) return;
+    onUpdatePatient({
+      ...activePatient,
+      treatment: {
+        ...activePatient.treatment,
+        pulmonaryScores: scores,
+      },
+      visitLogs: [
+        {
+          id: `log-${Date.now()}`,
+          date: TODAY_ISO,
+          type: 'dieu_duong',
+          author: currentUser.fullName,
+          summary: summaryLog,
+        },
+        ...activePatient.visitLogs,
+      ],
+    });
+  };
+
   const handleAddTimelineLog = (e: React.FormEvent) => {
     e.preventDefault();
     if (!activePatient || !logText.trim()) return;
@@ -567,6 +616,24 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
                 >
                   <Printer size={14} /> In Bệnh án / Phiếu khám
                 </button>
+                {perms.canManageAccounts && (
+                  <button
+                    type="button"
+                    className="btn btn-danger btn-sm"
+                    title="Xóa hồ sơ ngoại trú (chỉ Quản trị viên)"
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          `Xác nhận xóa vĩnh viễn hồ sơ ${activePatient.id} — ${activePatient.fullName}?`
+                        )
+                      ) {
+                        onDeletePatient(activePatient.id);
+                      }
+                    }}
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                )}
               </div>
             </div>
 
@@ -657,6 +724,11 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
                 [
                   { id: 'doctor', label: 'Chẩn đoán & Phác đồ', icon: <Stethoscope size={13} /> },
                   { id: 'nursing', label: 'Chăm sóc ĐD & Tuân thủ', icon: <ClipboardList size={13} /> },
+                  {
+                    id: 'scores',
+                    label: 'Đánh giá Phổi (DOTS/CAT/ACT)',
+                    icon: <ClipboardCheck size={13} />,
+                  },
                   {
                     id: 'labs',
                     label: `Cận lâm sàng Phổi (${activePatient.labResults.length})`,
@@ -1011,6 +1083,15 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
                 </>
               )}
 
+              {/* TAB 2B: PULMONARY SCORES (DOTS / CAT / ACT) */}
+              {emrTab === 'scores' && (
+                <PulmonaryAssessmentPanel
+                  patient={activePatient}
+                  canEdit={perms.canEditNursingPlan || perms.canEditDoctorPlan}
+                  onSaveScores={handleSaveScores}
+                />
+              )}
+
               {/* TAB 3: PULMONARY LABS */}
               {emrTab === 'labs' && (
                 <>
@@ -1023,6 +1104,7 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
                           <th>Tên xét nghiệm / Cận lâm sàng</th>
                           <th>Kết quả</th>
                           <th>Người nhập</th>
+                          {perms.canAddLabs && <th>Xóa</th>}
                         </tr>
                       </thead>
                       <tbody>
@@ -1057,11 +1139,23 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
                             <td style={{ fontSize: 12, color: 'var(--text-muted)' }}>
                               {lab.orderedBy || '—'}
                             </td>
+                            {perms.canAddLabs && (
+                              <td>
+                                <button
+                                  type="button"
+                                  className="btn btn-danger btn-sm"
+                                  title="Xóa kết quả nhập nhầm"
+                                  onClick={() => handleDeleteLab(lab.id)}
+                                >
+                                  <Trash2 size={12} />
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         ))}
                         {activePatient.labResults.length === 0 && (
                           <tr>
-                            <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 18 }}>
+                            <td colSpan={perms.canAddLabs ? 6 : 5} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 18 }}>
                               Chưa có kết quả cận lâm sàng chuyên khoa Phổi nào được lưu.
                             </td>
                           </tr>

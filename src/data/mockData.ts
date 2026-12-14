@@ -224,6 +224,14 @@ export const INITIAL_OUTPATIENTS: OutpatientRecord[] = [
       nextDispenseDate: '2027-01-13',
       doctorNotes:
         'Đáp ứng điều trị tốt, tăng cân 2kg, hết sốt về chiều. Hẹn xét nghiệm đờm AFB trực tiếp cuối tháng 2 để chuyển pha duy trì.',
+      pulmonaryScores: {
+        tbCurrentMonth: 2,
+        tbSputumMilestones: {
+          month2: 'chua_lam',
+          month5: 'chua_lam',
+          month6: 'chua_lam',
+        },
+      },
       nursingCareChecklist: [
         { id: 'c1', label: 'Đếm vỉ thuốc cũ & đánh giá tuân thủ uống thuốc hằng ngày', done: true },
         { id: 'c2', label: 'Tư vấn tác dụng phụ (vàng da, tê bì tay chân, nước tiểu đỏ)', done: true },
@@ -371,6 +379,10 @@ export const INITIAL_OUTPATIENTS: OutpatientRecord[] = [
       nextDispenseDate: '2026-12-21',
       doctorNotes:
         'Đánh giá khí dung giãn phế quản tại phòng cấp cứu ngoại trú nếu SpO₂ không cải thiện > 93%. Hẹn kiểm tra lại sau 7 ngày.',
+      pulmonaryScores: {
+        catScore: 22,
+        catUpdatedAt: '2026-12-14',
+      },
       nursingCareChecklist: [
         { id: 'c1', label: 'Kiểm tra kỹ thuật sử dụng bình hít/xịt định liều (MDI + buồng đệm)', done: true },
         { id: 'c2', label: 'Hướng dẫn tập thở chúm môi và thở cơ hoành', done: true },
@@ -468,6 +480,10 @@ export const INITIAL_OUTPATIENTS: OutpatientRecord[] = [
       sideEffects: ['Không có tác dụng phụ'],
       nextDispenseDate: '2027-01-14',
       doctorNotes: 'Đo lưu lượng đỉnh (PEF) và đánh giá bảng điểm ACT hôm nay.',
+      pulmonaryScores: {
+        actScore: 19,
+        actUpdatedAt: '2026-11-14',
+      },
       nursingCareChecklist: [
         { id: 'c1', label: 'Hướng dẫn đo lưu lượng đỉnh (PEF) trước khám', done: false },
         { id: 'c2', label: 'Nhắc súc miệng sau hít ICS để phòng nấm miệng', done: true },
@@ -739,6 +755,14 @@ export const INITIAL_OUTPATIENTS: OutpatientRecord[] = [
       nextDispenseDate: '2026-12-09',
       doctorNotes:
         'Người bệnh làm công nhân đi xa dễ quên lịch lĩnh thuốc. Cần điều dưỡng gọi điện nhắc và phối hợp Trạm Y tế xã Nông Cống giám sát.',
+      pulmonaryScores: {
+        tbCurrentMonth: 3,
+        tbSputumMilestones: {
+          month2: 'am_tinh',
+          month5: 'chua_lam',
+          month6: 'chua_lam',
+        },
+      },
       nursingCareChecklist: [
         { id: 'c1', label: 'Gọi điện xác minh lý do quá hẹn lĩnh thuốc Lao', done: false },
         { id: 'c2', label: 'Thông báo đầu mối chống Lao Trạm Y tế Xã Nông Cống hỗ trợ', done: false },
@@ -833,6 +857,10 @@ export const INITIAL_OUTPATIENTS: OutpatientRecord[] = [
       sideEffects: ['Không có tác dụng phụ'],
       nextDispenseDate: '2026-12-11',
       doctorNotes: 'Nhắc bệnh nhân tái khám đúng kỳ để không hết thuốc giãn phế quản.',
+      pulmonaryScores: {
+        catScore: 14,
+        catUpdatedAt: '2026-11-11',
+      },
       nursingCareChecklist: [
         { id: 'c1', label: 'Gọi điện nhắc lịch lĩnh thuốc COPD', done: true },
       ],
@@ -927,6 +955,10 @@ export const INITIAL_OUTPATIENTS: OutpatientRecord[] = [
       sideEffects: ['Không có tác dụng phụ'],
       nextDispenseDate: '2027-01-14',
       doctorNotes: 'Cân nhắc hạ bậc điều trị nếu FEV1 ổn định > 80% và không có cơn hen đêm.',
+      pulmonaryScores: {
+        actScore: 24,
+        actUpdatedAt: '2026-12-14',
+      },
       nursingCareChecklist: [
         { id: 'c1', label: 'Hướng dẫn kỹ thuật thở mạnh khi đo hô hấp ký', done: true },
         { id: 'c2', label: 'Kiểm tra lịch sử cơn hen ban đêm trong 4 tuần qua', done: true },

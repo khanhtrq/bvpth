@@ -88,6 +88,19 @@ export interface VisitLogEntry {
   summary: string;
 }
 
+export interface PulmonaryScores {
+  catScore?: number; // COPD Assessment Test (0-40)
+  catUpdatedAt?: string;
+  actScore?: number; // Asthma Control Test (5-25)
+  actUpdatedAt?: string;
+  tbCurrentMonth?: 1 | 2 | 3 | 4 | 5 | 6; // Tháng điều trị Lao DOTS
+  tbSputumMilestones?: {
+    month2: 'chua_lam' | 'am_tinh' | 'duong_tinh';
+    month5: 'chua_lam' | 'am_tinh' | 'duong_tinh';
+    month6: 'chua_lam' | 'am_tinh' | 'duong_tinh';
+  };
+}
+
 export interface TreatmentPlan {
   icd10: string;
   diagnosis: string;
@@ -99,6 +112,7 @@ export interface TreatmentPlan {
   sideEffects: string[]; // Tác dụng phụ thuốc (vàng da, buồn nôn, tê bì...)
   nextDispenseDate: string; // YYYY-MM-DD
   doctorNotes: string;
+  pulmonaryScores?: PulmonaryScores;
   nursingCareChecklist: {
     id: string;
     label: string;

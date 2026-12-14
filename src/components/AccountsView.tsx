@@ -1,33 +1,49 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   KeyRound,
   Lock,
+  Pencil,
   Shield,
+  Trash2,
   Unlock,
   UserPlus,
   Users,
+  X,
 } from 'lucide-react';
-import { StaffAccount, UserRole } from '../types/patient';
+import { OutpatientRecord, StaffAccount, UserRole } from '../types/patient';
 import { ROLE_PERMISSIONS, TODAY_ISO } from '../utils/medical';
 
 interface AccountsViewProps {
   accounts: StaffAccount[];
+  patients: OutpatientRecord[];
   currentUser: StaffAccount;
   onAddAccount: (account: StaffAccount) => void;
+  onUpdateAccount: (updated: StaffAccount, previousName?: string) => void;
+  onDeleteAccount: (accountId: string, reassignToName?: string) => void;
   onToggleActive: (accountId: string) => void;
   onSwitchUser: (account: StaffAccount) => void;
 }
 
 export const AccountsView: React.FC<AccountsViewProps> = ({
   accounts,
+  patients,
   currentUser,
   onAddAccount,
+  onUpdateAccount,
+  onDeleteAccount,
   onToggleActive,
   onSwitchUser,
 }) => {
   const canManage = ROLE_PERMISSIONS[currentUser.role].canManageAccounts;
 
+  const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<StaffAccount | null>(null);
+  const [reassignName, setReassignName] = useState<string>('');
+
+  // Form states (used for both Create and Edit)
   const [fullName, setFullName] = useState('');
   const [role, setRole] = useState<UserRole>('dieu_duong');
   const [title, setTitle] = useState('Điều dưỡng Đại học');
@@ -37,8 +53,48 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
   const [password, setPassword] = useState('123');
   const [formError, setFormError] = useState<string | null>(null);
 
+  const activeAdminCount = useMemo(
+    () => accounts.filter((a) => a.role === 'admin' && a.active).length,
+    [accounts]
+  );
+
+  const filteredAccounts = useMemo(() => {
+    if (roleFilter === 'all') return accounts;
+    return accounts.filter((a) => a.role === roleFilter);
+  }, [accounts, roleFilter]);
+
+  const countAssignedPatients = (staffName: string) =>
+    patients.filter(
+      (p) => p.assignedDoctor === staffName || p.assignedNurse === staffName
+    ).length;
+
+  const resetForm = () => {
+    setEditingId(null);
+    setFullName('');
+    setRole('dieu_duong');
+    setTitle('Điều dưỡng Đại học');
+    setDepartment('Khoa Khám bệnh Ngoại trú');
+    setPhone('');
+    setUsername('');
+    setPassword('123');
+    setFormError(null);
+  };
+
+  const startEdit = (acc: StaffAccount) => {
+    setEditingId(acc.id);
+    setFullName(acc.fullName);
+    setRole(acc.role);
+    setTitle(acc.title);
+    setDepartment(acc.department);
+    setPhone(acc.phone);
+    setUsername(acc.username);
+    setPassword(acc.password);
+    setFormError(null);
+  };
+
   const handleRolePreset = (nextRole: UserRole) => {
     setRole(nextRole);
+    if (editingId) return; // Don't overwrite custom title when editing
     if (nextRole === 'bac_si') {
       setTitle('Bác sĩ Chuyên khoa I - Hô hấp');
       setDepartment('PK 01 - Khám Lao / Hô hấp');
@@ -54,7 +110,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     }
   };
 
-  const handleCreate = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!canManage) return;
     const cleanUser = username.trim().toLowerCase();
@@ -62,13 +118,52 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
       setFormError('Vui lòng nhập đầy đủ Họ tên, Tên đăng nhập và Mật khẩu.');
       return;
     }
-    if (accounts.some((a) => a.username.toLowerCase() === cleanUser)) {
+
+    const duplicate = accounts.find(
+      (a) => a.username.toLowerCase() === cleanUser && a.id !== editingId
+    );
+    if (duplicate) {
       setFormError(`Tên đăng nhập "${cleanUser}" đã tồn tại. Vui lòng chọn tên khác.`);
       return;
     }
 
+    if (editingId) {
+      const existing = accounts.find((a) => a.id === editingId);
+      if (!existing) return;
+      if (
+        existing.role === 'admin' &&
+        role !== 'admin' &&
+        activeAdminCount <= 1
+      ) {
+        setFormError(
+          'Không thể hạ quyền Quản trị viên duy nhất đang hoạt động trong hệ thống.'
+        );
+        return;
+      }
+      onUpdateAccount(
+        {
+          ...existing,
+          username: cleanUser,
+          password: password.trim(),
+          fullName: fullName.trim(),
+          role,
+          title: title.trim() || ROLE_PERMISSIONS[role].label,
+          department: department.trim() || 'Khoa Khám bệnh',
+          phone: phone.trim() || 'Chưa cập nhật',
+        },
+        existing.fullName
+      );
+      resetForm();
+      return;
+    }
+
+    const maxNum = accounts.reduce((max, a) => {
+      const n = parseInt(a.id.replace(/\D/g, ''), 10);
+      return Number.isNaN(n) ? max : Math.max(max, n);
+    }, 0);
+
     const newAcc: StaffAccount = {
-      id: `NV-${String(accounts.length + 1).padStart(3, '0')}`,
+      id: `NV-${String(maxNum + 1).padStart(3, '0')}`,
       username: cleanUser,
       password: password.trim(),
       fullName: fullName.trim(),
@@ -81,14 +176,46 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
     };
 
     onAddAccount(newAcc);
-    setFullName('');
-    setUsername('');
-    setPhone('');
-    setPassword('123');
-    setFormError(null);
+    resetForm();
+  };
+
+  const openDeleteConfirm = (acc: StaffAccount) => {
+    setDeleteTarget(acc);
+    const sameRoleReplacements = accounts.filter(
+      (a) =>
+        a.id !== acc.id &&
+        a.active &&
+        (acc.role === 'bac_si'
+          ? a.role === 'bac_si'
+          : a.role === 'dieu_duong' || a.role === 'admin')
+    );
+    setReassignName(sameRoleReplacements[0]?.fullName || '');
+  };
+
+  const confirmDelete = () => {
+    if (!deleteTarget) return;
+    if (editingId === deleteTarget.id) resetForm();
+    onDeleteAccount(deleteTarget.id, reassignName || undefined);
+    setDeleteTarget(null);
+    setReassignName('');
   };
 
   const rolesList: UserRole[] = ['admin', 'bac_si', 'dieu_duong', 'tiep_don'];
+
+  const replacementCandidates = deleteTarget
+    ? accounts.filter(
+        (a) =>
+          a.id !== deleteTarget.id &&
+          a.active &&
+          (deleteTarget.role === 'bac_si'
+            ? a.role === 'bac_si'
+            : a.role === 'dieu_duong' || a.role === 'admin')
+      )
+    : [];
+
+  const targetAssignedCount = deleteTarget
+    ? countAssignedPatients(deleteTarget.fullName)
+    : 0;
 
   return (
     <>
@@ -98,7 +225,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           <div>
             Bạn đang đăng nhập với vai trò{' '}
             <strong>{ROLE_PERMISSIONS[currentUser.role].label}</strong> (chỉ xem danh bạ nhân sự).
-            Để <strong>tạo mới hoặc khóa tài khoản</strong>, hãy chuyển sang tài khoản{' '}
+            Để <strong>tạo, sửa, khóa hoặc xóa tài khoản</strong>, hãy chuyển sang tài khoản{' '}
             <strong>Quản trị / Điều dưỡng trưởng (admin)</strong> ở nút Đổi tài khoản góc trên phải.
           </div>
         </div>
@@ -111,11 +238,32 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
             <div>
               <div className="card-title">
                 <Users size={18} color="var(--primary)" />
-                <span>Danh sách Tài khoản Nhân sự ({accounts.length})</span>
+                <span>Danh sách Tài khoản Nhân sự ({filteredAccounts.length})</span>
               </div>
               <div className="card-subtitle">
-                Tên Bác sĩ và Điều dưỡng tại đây sẽ tự động hiển thị trong danh sách chọn của Hồ sơ bệnh án và Phiếu in
+                Hỗ trợ đầy đủ Thêm, Sửa thông tin/mật khẩu, Khóa/Mở và Xóa kèm bàn giao hồ sơ ngoại trú
               </div>
+            </div>
+
+            <div className="filter-bar">
+              {(
+                [
+                  { id: 'all', label: `Tất cả (${accounts.length})` },
+                  { id: 'admin', label: 'Quản trị' },
+                  { id: 'bac_si', label: 'Bác sĩ' },
+                  { id: 'dieu_duong', label: 'Điều dưỡng' },
+                  { id: 'tiep_don', label: 'Tiếp đón' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  className={`filter-chip ${roleFilter === f.id ? 'active' : ''}`}
+                  onClick={() => setRoleFilter(f.id)}
+                >
+                  {f.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -126,16 +274,26 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                   <th>Mã NV</th>
                   <th>Họ tên & Chức danh</th>
                   <th>Tài khoản</th>
-                  <th>Vai trò phân quyền</th>
+                  <th>Vai trò / Hồ sơ</th>
                   <th>Trạng thái</th>
                   <th>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
-                {accounts.map((acc) => {
+                {filteredAccounts.map((acc) => {
                   const isCurrent = acc.id === currentUser.id;
+                  const isLastActiveAdmin =
+                    acc.role === 'admin' && acc.active && activeAdminCount <= 1;
+                  const assignedCount = countAssignedPatients(acc.fullName);
+
                   return (
-                    <tr key={acc.id}>
+                    <tr
+                      key={acc.id}
+                      style={{
+                        background:
+                          editingId === acc.id ? 'var(--bg-accent-soft)' : undefined,
+                      }}
+                    >
                       <td className="tabular" style={{ fontWeight: 700 }}>
                         {acc.id}
                       </td>
@@ -172,8 +330,13 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                                   : 'badge-copd'
                           }`}
                         >
-                          {ROLE_PERMISSIONS[acc.role].label}
+                          {ROLE_PERMISSIONS[acc.role].shortBadge}
                         </span>
+                        {assignedCount > 0 && (
+                          <div style={{ fontSize: 11.5, color: 'var(--text-muted)', marginTop: 3 }}>
+                            Phụ trách <strong className="tabular">{assignedCount}</strong> hồ sơ
+                          </div>
+                        )}
                       </td>
                       <td>
                         <span className={`badge ${acc.active ? 'badge-other' : 'badge-tb'}`}>
@@ -181,7 +344,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                         </span>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', gap: 6 }}>
+                        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
                           {!isCurrent && acc.active && (
                             <button
                               type="button"
@@ -191,15 +354,35 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                               Dùng thử
                             </button>
                           )}
-                          {canManage && !isCurrent && (
+                          {canManage && (
                             <button
                               type="button"
-                              className={`btn btn-sm ${acc.active ? 'btn-danger' : 'btn-outline'}`}
-                              onClick={() => onToggleActive(acc.id)}
-                              title={acc.active ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                              className="btn btn-outline btn-sm"
+                              onClick={() => startEdit(acc)}
+                              title="Chỉnh sửa thông tin & đổi mật khẩu"
                             >
-                              {acc.active ? <Lock size={13} /> : <Unlock size={13} />}
+                              <Pencil size={13} /> Sửa
                             </button>
+                          )}
+                          {canManage && !isCurrent && !isLastActiveAdmin && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-outline btn-sm"
+                                onClick={() => onToggleActive(acc.id)}
+                                title={acc.active ? 'Khóa tài khoản' : 'Mở khóa tài khoản'}
+                              >
+                                {acc.active ? <Lock size={13} /> : <Unlock size={13} />}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-danger btn-sm"
+                                onClick={() => openDeleteConfirm(acc)}
+                                title="Xóa vĩnh viễn tài khoản"
+                              >
+                                <Trash2 size={13} /> Xóa
+                              </button>
+                            </>
                           )}
                         </div>
                       </td>
@@ -211,18 +394,37 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </div>
         </div>
 
-        {/* Right: Create New Account Form */}
-        <form className="card" onSubmit={handleCreate}>
+        {/* Right: Create or Edit Account Form */}
+        <form className="card" onSubmit={handleSubmit}>
           <div className="card-header">
             <div>
               <div className="card-title">
-                <UserPlus size={18} color="var(--primary)" />
-                <span>Tạo tài khoản Điều dưỡng / Bác sĩ mới</span>
+                {editingId ? (
+                  <Pencil size={17} color="var(--primary)" />
+                ) : (
+                  <UserPlus size={18} color="var(--primary)" />
+                )}
+                <span>
+                  {editingId
+                    ? `Chỉnh sửa tài khoản (${editingId})`
+                    : 'Tạo tài khoản Điều dưỡng / Bác sĩ mới'}
+                </span>
               </div>
               <div className="card-subtitle">
-                Thêm nhân sự mới để phân quyền và gán phụ trách người bệnh ngoại trú
+                {editingId
+                  ? 'Cập nhật họ tên, phân quyền hoặc đặt lại mật khẩu cho nhân sự'
+                  : 'Thêm nhân sự mới để phân quyền và gán phụ trách người bệnh ngoại trú'}
               </div>
             </div>
+            {editingId && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={resetForm}
+              >
+                <X size={13} /> Hủy sửa
+              </button>
+            )}
           </div>
 
           {formError && (
@@ -288,7 +490,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               </div>
 
               <div className="form-field">
-                <label>Mật khẩu khởi tạo *</label>
+                <label>{editingId ? 'Mật khẩu mới *' : 'Mật khẩu khởi tạo *'}</label>
                 <input
                   required
                   disabled={!canManage}
@@ -308,14 +510,26 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               />
             </div>
 
-            <button
-              type="submit"
-              className="btn btn-primary"
-              disabled={!canManage}
-              style={{ marginTop: 4, opacity: canManage ? 1 : 0.55 }}
-            >
-              <CheckCircle2 size={15} /> Tạo tài khoản nhân sự
-            </button>
+            <div style={{ display: 'flex', gap: 8, marginTop: 4 }}>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={!canManage}
+                style={{ flex: 1, opacity: canManage ? 1 : 0.55 }}
+              >
+                <CheckCircle2 size={15} />{' '}
+                {editingId ? 'Lưu cập nhật tài khoản' : 'Tạo tài khoản nhân sự'}
+              </button>
+              {editingId && (
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={resetForm}
+                >
+                  Hủy
+                </button>
+              )}
+            </div>
           </div>
         </form>
       </div>
@@ -329,7 +543,7 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
               <span>Ma trận phân quyền nghiệp vụ theo vai trò</span>
             </div>
             <div className="card-subtitle">
-              Đảm bảo đúng quy trình an toàn người bệnh giữa Tiếp đón, Điều dưỡng, Bác sĩ và Quản trị viên
+              Đảm bảo an toàn người bệnh và phân tách rõ trách nhiệm giữa Tiếp đón, Điều dưỡng, Bác sĩ và Quản trị viên
             </div>
           </div>
         </div>
@@ -341,10 +555,10 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 <th>Vai trò</th>
                 <th>Tiếp đón & Phân luồng</th>
                 <th>Đo sinh hiệu</th>
-                <th>Chăm sóc ĐD & Tuân thủ</th>
+                <th>Chăm sóc ĐD & CAT/ACT</th>
                 <th>Cập nhật CLS Phổi</th>
-                <th>Chẩn đoán & Kê phác đồ BS</th>
-                <th>Quản lý Tài khoản</th>
+                <th>Chẩn đoán & Đơn thuốc BS</th>
+                <th>Thêm / Sửa / Xóa Tài khoản</th>
               </tr>
             </thead>
             <tbody>
@@ -378,6 +592,88 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
           </table>
         </div>
       </div>
+
+      {/* Safe Delete Confirmation & Reassignment Modal */}
+      {deleteTarget && (
+        <div className="modal-backdrop no-print" onClick={() => setDeleteTarget(null)}>
+          <div
+            className="modal-panel"
+            style={{ width: 'min(520px, 100%)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <AlertTriangle size={18} color="var(--danger-text)" />
+                <h3 style={{ fontSize: 15.5, fontWeight: 700, color: 'var(--danger-text)' }}>
+                  Xác nhận xóa tài khoản nhân sự
+                </h3>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setDeleteTarget(null)}
+              >
+                <X size={14} />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              <p style={{ fontSize: 13.5 }}>
+                Bạn có chắc muốn xóa tài khoản{' '}
+                <strong>
+                  {deleteTarget.fullName} ({deleteTarget.username})
+                </strong>{' '}
+                khỏi hệ thống không? Thao tác này không thể hoàn tác.
+              </p>
+
+              {targetAssignedCount > 0 && (
+                <div className="alert-banner warning" style={{ flexDirection: 'column', gap: 8 }}>
+                  <div>
+                    <strong>Lưu ý bàn giao hồ sơ:</strong> Nhân sự này đang phụ trách{' '}
+                    <strong>{targetAssignedCount} hồ sơ người bệnh ngoại trú</strong>. Hãy chọn
+                    nhân sự nhận bàn giao để không bị gián đoạn theo dõi:
+                  </div>
+                  <select
+                    style={{
+                      width: '100%',
+                      padding: '8px 10px',
+                      borderRadius: 6,
+                      border: '1px solid var(--border-strong)',
+                      background: '#ffffff',
+                    }}
+                    value={reassignName}
+                    onChange={(e) => setReassignName(e.target.value)}
+                  >
+                    <option value="">Giữ nguyên tên trong lịch sử hồ sơ cũ</option>
+                    {replacementCandidates.map((cand) => (
+                      <option key={cand.id} value={cand.fullName}>
+                        Bàn giao toàn bộ cho: {cand.fullName} ({cand.department})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setDeleteTarget(null)}
+              >
+                Hủy bỏ
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={confirmDelete}
+              >
+                <Trash2 size={14} /> Xác nhận xóa tài khoản
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 };

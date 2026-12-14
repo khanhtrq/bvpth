@@ -1,8 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Activity,
   BarChart3,
   CalendarClock,
+  ChevronDown,
+  ChevronUp,
   ClipboardList,
   FileText,
   LayoutDashboard,
@@ -28,6 +30,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   accountsCount,
   currentUser,
 }) => {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
   const waitingVitalsCount = patients.filter(
     (p) => p.status === 'cho_sinh_hieu'
   ).length;
@@ -77,7 +81,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
     {
       id: 'reports',
-      label: 'Thống kê & Xuất Excel',
+      label: 'Thống kê & Sao lưu',
       icon: <BarChart3 size={18} />,
     },
     {
@@ -88,50 +92,69 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
+  const handlePick = (id: ActiveTab) => {
+    onSelectTab(id);
+    setMobileMenuOpen(false);
+  };
+
   return (
-    <aside className="sidebar no-print">
-      <div className="brand-box">
-        <div className="brand-emblem" aria-hidden="true">
-          <ClipboardList size={22} />
+    <aside className={`sidebar no-print ${mobileMenuOpen ? 'mobile-open' : ''}`}>
+      <div className="brand-box" style={{ justifyContent: 'space-between' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+          <div className="brand-emblem" aria-hidden="true">
+            <ClipboardList size={22} />
+          </div>
+          <div className="brand-text">
+            <h1>BV PHỔI THANH HÓA</h1>
+            <span>EMR Ngoại trú • Phiên bản 3.0</span>
+          </div>
         </div>
-        <div className="brand-text">
-          <h1>BV PHỔI THANH HÓA</h1>
-          <span>EMR Ngoại trú • Phiên bản 2.0</span>
-        </div>
+
+        <button
+          type="button"
+          className="btn btn-soft btn-sm mobile-menu-toggle"
+          onClick={() => setMobileMenuOpen((v) => !v)}
+          aria-expanded={mobileMenuOpen}
+        >
+          <span>Menu</span>
+          {mobileMenuOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+        </button>
       </div>
 
-      <div className="nav-section-label">Nghiệp vụ chuyên khoa</div>
-      <nav className="nav-list" aria-label="Điều hướng chính">
-        {navItems.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-            onClick={() => onSelectTab(item.id)}
-          >
-            <span className="nav-item-left">
-              {item.icon}
-              <span>{item.label}</span>
-            </span>
-            {item.badge !== undefined && (
-              <span className={`nav-badge tabular ${item.badgeAlert ? 'alert' : ''}`}>
-                {item.badge}
+      <div className="sidebar-collapsible">
+        <div className="nav-section-label">Nghiệp vụ chuyên khoa</div>
+        <nav className="nav-list" aria-label="Điều hướng chính">
+          {navItems.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
+              onClick={() => handlePick(item.id)}
+            >
+              <span className="nav-item-left">
+                {item.icon}
+                <span>{item.label}</span>
               </span>
-            )}
-          </button>
-        ))}
-      </nav>
+              {item.badge !== undefined && (
+                <span className={`nav-badge tabular ${item.badgeAlert ? 'alert' : ''}`}>
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
 
-      <div className="sidebar-footer">
-        <div className="sidebar-footer-title">
-          <ShieldCheck size={15} />
-          <span>{currentUser.fullName}</span>
+        <div className="sidebar-footer">
+          <div className="sidebar-footer-title">
+            <ShieldCheck size={15} />
+            <span>{currentUser.fullName}</span>
+          </div>
+          <p>
+            Vai trò: <strong>{ROLE_PERMISSIONS[currentUser.role].label}</strong>
+            <br />
+            {currentUser.department}
+          </p>
         </div>
-        <p>
-          Vai trò: <strong>{ROLE_PERMISSIONS[currentUser.role].label}</strong>
-          <br />
-          {currentUser.department}
-        </p>
       </div>
     </aside>
   );

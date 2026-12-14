@@ -20,9 +20,9 @@ import { AccountsView } from './components/AccountsView';
 import { LoginScreen } from './components/LoginModal';
 import { PrintSlip } from './components/PrintSlip';
 
-const PATIENTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_outpatients_v2';
-const ACCOUNTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_accounts_v2';
-const SESSION_STORAGE_KEY = 'bv_phoi_thanh_hoa_session_v2';
+const PATIENTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_outpatients_v3';
+const ACCOUNTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_accounts_v3';
+const SESSION_STORAGE_KEY = 'bv_phoi_thanh_hoa_session_v3';
 
 export default function App() {
   const [patients, setPatients] = useState<OutpatientRecord[]>(() => {
@@ -106,7 +106,7 @@ export default function App() {
     setToast(msg);
     window.setTimeout(() => {
       setToast((current) => (current === msg ? null : current));
-    }, 3200);
+    }, 3400);
   };
 
   const filteredPatients = useMemo(() => {
@@ -197,6 +197,19 @@ export default function App() {
     showToast(`Đã lưu thay đổi bệnh án ngoại trú cho ${updated.fullName}`);
   };
 
+  const handleDeletePatient = (patientId: string) => {
+    const target = patients.find((p) => p.id === patientId);
+    setPatients((prev) => prev.filter((p) => p.id !== patientId));
+    if (selectedRecordId === patientId) {
+      setSelectedRecordId(null);
+    }
+    showToast(
+      target
+        ? `Đã xóa hồ sơ ${target.id} — ${target.fullName}`
+        : 'Đã xóa hồ sơ ngoại trú'
+    );
+  };
+
   const handleLogCallReminder = (
     patientId: string,
     note: string,
@@ -284,6 +297,63 @@ export default function App() {
     );
   };
 
+  const handleUpdateAccount = (updated: StaffAccount, previousName?: string) => {
+    setAccounts((prev) =>
+      prev.map((a) => (a.id === updated.id ? updated : a))
+    );
+    // Sync renamed staff name across assigned patient records
+    if (previousName && previousName !== updated.fullName) {
+      setPatients((prev) =>
+        prev.map((p) => ({
+          ...p,
+          assignedDoctor:
+            p.assignedDoctor === previousName ? updated.fullName : p.assignedDoctor,
+          assignedNurse:
+            p.assignedNurse === previousName ? updated.fullName : p.assignedNurse,
+        }))
+      );
+    }
+    showToast(`Đã cập nhật thông tin tài khoản ${updated.fullName}`);
+  };
+
+  const handleDeleteAccount = (accountId: string, reassignToName?: string) => {
+    const target = accounts.find((a) => a.id === accountId);
+    if (!target || target.id === currentUser.id) return;
+
+    setAccounts((prev) => prev.filter((a) => a.id !== accountId));
+
+    if (reassignToName) {
+      setPatients((prev) =>
+        prev.map((p) => {
+          const isDoc = p.assignedDoctor === target.fullName;
+          const isNurse = p.assignedNurse === target.fullName;
+          if (!isDoc && !isNurse) return p;
+          return {
+            ...p,
+            assignedDoctor: isDoc ? reassignToName : p.assignedDoctor,
+            assignedNurse: isNurse ? reassignToName : p.assignedNurse,
+            visitLogs: [
+              {
+                id: `log-${Date.now()}-${p.id}`,
+                date: TODAY_ISO,
+                type: 'dieu_duong',
+                author: currentUser.fullName,
+                summary: `Bàn giao phụ trách hồ sơ từ ${target.fullName} sang ${reassignToName}.`,
+              },
+              ...p.visitLogs,
+            ],
+          };
+        })
+      );
+    }
+
+    showToast(
+      reassignToName
+        ? `Đã xóa tài khoản ${target.fullName} và bàn giao hồ sơ sang ${reassignToName}`
+        : `Đã xóa tài khoản ${target.fullName} khỏi hệ thống`
+    );
+  };
+
   const handleToggleAccountActive = (accountId: string) => {
     setAccounts((prev) =>
       prev.map((a) => (a.id === accountId ? { ...a, active: !a.active } : a))
@@ -291,9 +361,24 @@ export default function App() {
     showToast('Đã cập nhật trạng thái hoạt động của tài khoản nhân sự');
   };
 
+  const handleImportBackup = (
+    nextPatients: OutpatientRecord[],
+    nextAccounts: StaffAccount[]
+  ) => {
+    setPatients(nextPatients);
+    setAccounts(nextAccounts);
+    if (!nextAccounts.some((a) => a.id === currentUserId)) {
+      setCurrentUserId(nextAccounts[0]?.id || null);
+    }
+    showToast(
+      `Đã phục hồi thành công ${nextPatients.length} hồ sơ và ${nextAccounts.length} tài khoản!`
+    );
+  };
+
   const handleResetSampleData = () => {
     setPatients(INITIAL_OUTPATIENTS);
     setAccounts(INITIAL_ACCOUNTS);
+    setCurrentUserId(INITIAL_ACCOUNTS[0].id);
     localStorage.removeItem(PATIENTS_STORAGE_KEY);
     localStorage.removeItem(ACCOUNTS_STORAGE_KEY);
     showToast('Đã khôi phục bộ dữ liệu mẫu Bệnh viện Phổi Thanh Hóa');
@@ -341,6 +426,7 @@ export default function App() {
                 currentUser={currentUser}
                 initialSelectedId={selectedRecordId}
                 onUpdatePatient={handleUpdatePatient}
+                onDeletePatient={handleDeletePatient}
                 onPrintPatient={handlePrintPatient}
                 onSelectForVitals={handleSelectForVitals}
                 onNavigateReception={() => setActiveTab('reception')}
@@ -380,7 +466,9 @@ export default function App() {
             {activeTab === 'reports' && (
               <ReportsView
                 patients={filteredPatients}
+                accounts={accounts}
                 onResetSampleData={handleResetSampleData}
+                onImportBackup={handleImportBackup}
                 onExportToast={showToast}
               />
             )}
@@ -388,8 +476,11 @@ export default function App() {
             {activeTab === 'accounts' && (
               <AccountsView
                 accounts={accounts}
+                patients={patients}
                 currentUser={currentUser}
                 onAddAccount={handleAddAccount}
+                onUpdateAccount={handleUpdateAccount}
+                onDeleteAccount={handleDeleteAccount}
                 onToggleActive={handleToggleAccountActive}
                 onSwitchUser={(acc) => {
                   setCurrentUserId(acc.id);

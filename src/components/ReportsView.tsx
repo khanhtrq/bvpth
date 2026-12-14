@@ -1,6 +1,13 @@
-import React from 'react';
-import { Download, Printer, RotateCcw, ShieldCheck } from 'lucide-react';
-import { DiseaseGroup, OutpatientRecord } from '../types/patient';
+import React, { useRef } from 'react';
+import {
+  Database,
+  Download,
+  Printer,
+  RotateCcw,
+  ShieldCheck,
+  Upload,
+} from 'lucide-react';
+import { DiseaseGroup, OutpatientRecord, StaffAccount } from '../types/patient';
 import {
   DISEASE_GROUP_META,
   TODAY_ISO,
@@ -10,15 +17,21 @@ import {
 
 interface ReportsViewProps {
   patients: OutpatientRecord[];
+  accounts: StaffAccount[];
   onResetSampleData: () => void;
+  onImportBackup: (patients: OutpatientRecord[], accounts: StaffAccount[]) => void;
   onExportToast: (msg: string) => void;
 }
 
 export const ReportsView: React.FC<ReportsViewProps> = ({
   patients,
+  accounts,
   onResetSampleData,
+  onImportBackup,
   onExportToast,
 }) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
   const todayVisits = patients.filter((p) => p.visitDate === TODAY_ISO);
   const bhytCount = patients.filter((p) => p.paymentType === 'BHYT').length;
   const vienPhiCount = patients.length - bhytCount;
@@ -49,6 +62,47 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
       `BV_Phoi_Thanh_Hoa_Luot_Kham_${TODAY_ISO}.csv`
     );
     onExportToast('Đã xuất danh sách lượt khám hôm nay ra file Excel (.csv)');
+  };
+
+  const handleDownloadJsonBackup = () => {
+    const payload = {
+      app: 'BV Phoi Thanh Hoa - EMR Ngoai Tru v3.0',
+      exportedAt: new Date().toISOString(),
+      patients,
+      accounts,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: 'application/json;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `SaoLuu_BVPhoiThanhHoa_${TODAY_ISO}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    onExportToast('Đã tải xuống file sao lưu toàn bộ dữ liệu (.json)');
+  };
+
+  const handleImportFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (Array.isArray(parsed.patients) && Array.isArray(parsed.accounts)) {
+          onImportBackup(parsed.patients, parsed.accounts);
+        } else {
+          onExportToast('File sao lưu không đúng định dạng phần mềm.');
+        }
+      } catch {
+        onExportToast('Không đọc được file sao lưu JSON. Vui lòng kiểm tra lại.');
+      }
+    };
+    reader.readAsText(file);
+    e.target.value = '';
   };
 
   return (
@@ -156,9 +210,9 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
         <div className="card">
           <div className="card-header">
             <div>
-              <div className="card-title">Xuất báo cáo Excel & Quản trị dữ liệu cục bộ</div>
+              <div className="card-title">Xuất báo cáo Excel & Sao lưu dữ liệu</div>
               <div className="card-subtitle">
-                File Excel (.csv) có mã hóa UTF-8 BOM nên mở trực tiếp bằng Microsoft Excel không lỗi tiếng Việt
+                Hỗ trợ xuất Excel (.csv UTF-8) và sao lưu/phục hồi toàn bộ dữ liệu bằng file JSON
               </div>
             </div>
           </div>
@@ -178,26 +232,27 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               }}
             >
               <div>
-                <strong>Xuất toàn bộ danh sách quản lý ngoại trú</strong>
+                <strong>Xuất Excel danh sách quản lý ngoại trú</strong>
                 <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Gồm thông tin hành chính, BHYT, sinh hiệu, ICD-10, phác đồ & lịch hẹn ({patients.length} hồ sơ)
+                  Địa chỉ 2 cấp Tỉnh–Xã, BHYT, sinh hiệu, ICD-10, phác đồ ({patients.length} hồ sơ)
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={handleExportAll}
-              >
-                <Download size={15} /> Xuất Excel (Tất cả)
-              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button type="button" className="btn btn-primary btn-sm" onClick={handleExportAll}>
+                  <Download size={14} /> Xuất tất cả
+                </button>
+                <button type="button" className="btn btn-soft btn-sm" onClick={handleExportToday}>
+                  <Download size={14} /> Hôm nay ({todayVisits.length})
+                </button>
+              </div>
             </div>
 
             <div
               style={{
                 padding: 14,
                 borderRadius: 10,
-                background: 'var(--bg-surface-soft)',
-                border: '1px solid var(--border-light)',
+                background: 'var(--bg-accent-soft)',
+                border: '1px solid var(--border-strong)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
@@ -205,19 +260,38 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 flexWrap: 'wrap',
               }}
             >
-              <div>
-                <strong>Xuất danh sách lượt khám trong ngày {formatDateVN(TODAY_ISO)}</strong>
-                <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                  Phục vụ giao ban Khoa Khám bệnh cuối ngày ({todayVisits.length} lượt khám)
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <Database size={18} color="var(--primary-dark)" />
+                <div>
+                  <strong>Sao lưu & Phục hồi toàn bộ hệ thống (.json)</strong>
+                  <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+                    Lưu cả {patients.length} hồ sơ bệnh án và {accounts.length} tài khoản nhân sự để chuyển máy an toàn
+                  </div>
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-soft"
-                onClick={handleExportToday}
-              >
-                <Download size={15} /> Xuất Excel (Hôm nay)
-              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  className="btn btn-primary btn-sm"
+                  onClick={handleDownloadJsonBackup}
+                >
+                  <Download size={14} /> Tải file sao lưu
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <Upload size={14} /> Nạp bản sao lưu
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  style={{ display: 'none' }}
+                  onChange={handleImportFile}
+                />
+              </div>
             </div>
 
             <div
@@ -241,10 +315,10 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               </div>
               <button
                 type="button"
-                className="btn btn-outline"
+                className="btn btn-outline btn-sm"
                 onClick={() => window.print()}
               >
-                <Printer size={15} /> In / Lưu PDF
+                <Printer size={14} /> In / Lưu PDF
               </button>
             </div>
 
@@ -266,7 +340,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 <div>
                   <strong>Khôi phục bộ dữ liệu mẫu ban đầu</strong>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                    Đưa danh sách bệnh nhân mẫu về trạng thái mặc định để demo lại từ đầu
+                    Đưa hồ sơ và nhân sự mẫu về trạng thái mặc định ban đầu
                   </div>
                 </div>
               </div>
@@ -275,7 +349,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 className="btn btn-danger btn-sm"
                 onClick={onResetSampleData}
               >
-                <RotateCcw size={14} /> Khôi phục dữ liệu mẫu
+                <RotateCcw size={14} /> Khôi phục mẫu
               </button>
             </div>
           </div>
