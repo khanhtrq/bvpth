@@ -158,6 +158,8 @@ export interface OutpatientRecord {
   followUp: FollowUpReminder;
   assignedDoctor: string;
   assignedNurse: string;
+  deletedAt?: string;
+  deletedBy?: string;
 }
 
 export type ActiveTab =

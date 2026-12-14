@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import {
   Database,
   Download,
+  Lock,
   Printer,
   RotateCcw,
   ShieldCheck,
@@ -10,6 +11,7 @@ import {
 import { DiseaseGroup, OutpatientRecord, StaffAccount } from '../types/patient';
 import {
   DISEASE_GROUP_META,
+  ROLE_PERMISSIONS,
   TODAY_ISO,
   exportPatientsToExcelCsv,
   formatDateVN,
@@ -18,6 +20,7 @@ import {
 interface ReportsViewProps {
   patients: OutpatientRecord[];
   accounts: StaffAccount[];
+  currentUser: StaffAccount;
   onResetSampleData: () => void;
   onImportBackup: (patients: OutpatientRecord[], accounts: StaffAccount[]) => void;
   onExportToast: (msg: string) => void;
@@ -26,10 +29,13 @@ interface ReportsViewProps {
 export const ReportsView: React.FC<ReportsViewProps> = ({
   patients,
   accounts,
+  currentUser,
   onResetSampleData,
   onImportBackup,
   onExportToast,
 }) => {
+  const canRestoreData =
+    ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords;
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const todayVisits = patients.filter((p) => p.visitDate === TODAY_ISO);
@@ -269,7 +275,7 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </div>
                 </div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn btn-primary btn-sm"
@@ -277,20 +283,28 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                 >
                   <Download size={14} /> Tải file sao lưu
                 </button>
-                <button
-                  type="button"
-                  className="btn btn-outline btn-sm"
-                  onClick={() => fileInputRef.current?.click()}
-                >
-                  <Upload size={14} /> Nạp bản sao lưu
-                </button>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/json,.json"
-                  style={{ display: 'none' }}
-                  onChange={handleImportFile}
-                />
+                {canRestoreData ? (
+                  <>
+                    <button
+                      type="button"
+                      className="btn btn-outline btn-sm"
+                      onClick={() => fileInputRef.current?.click()}
+                    >
+                      <Upload size={14} /> Nạp bản sao lưu (Admin)
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="application/json,.json"
+                      style={{ display: 'none' }}
+                      onChange={handleImportFile}
+                    />
+                  </>
+                ) : (
+                  <span className="badge status-wait-vital" style={{ gap: 4 }}>
+                    <Lock size={11} /> Chỉ Admin được nạp khôi phục
+                  </span>
+                )}
               </div>
             </div>
 
@@ -344,13 +358,19 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                className="btn btn-danger btn-sm"
-                onClick={onResetSampleData}
-              >
-                <RotateCcw size={14} /> Khôi phục mẫu
-              </button>
+              {canRestoreData ? (
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm"
+                  onClick={onResetSampleData}
+                >
+                  <RotateCcw size={14} /> Khôi phục mẫu (Admin)
+                </button>
+              ) : (
+                <span className="badge status-wait-vital" style={{ gap: 4 }}>
+                  <Lock size={11} /> Chỉ tài khoản Admin được khôi phục
+                </span>
+              )}
             </div>
           </div>
         </div>

@@ -17,6 +17,7 @@ export const ROLE_PERMISSIONS: Record<
     shortBadge: string;
     description: string;
     canManageAccounts: boolean;
+    canDeleteAndRestoreRecords: boolean;
     canRegisterPatient: boolean;
     canEditVitals: boolean;
     canEditDoctorPlan: boolean;
@@ -28,8 +29,9 @@ export const ROLE_PERMISSIONS: Record<
   admin: {
     label: 'Quản trị / ĐD Trưởng',
     shortBadge: 'Quản trị',
-    description: 'Toàn quyền quản lý nhân sự, phân quyền, hồ sơ ngoại trú và báo cáo',
+    description: 'Toàn quyền quản lý nhân sự, phân quyền, xóa/khôi phục hồ sơ và báo cáo',
     canManageAccounts: true,
+    canDeleteAndRestoreRecords: true,
     canRegisterPatient: true,
     canEditVitals: true,
     canEditDoctorPlan: true,
@@ -42,6 +44,7 @@ export const ROLE_PERMISSIONS: Record<
     shortBadge: 'Tiếp đón',
     description: 'Đăng ký người bệnh, sàng lọc phân luồng Lao, cập nhật hành chính & hẹn khám',
     canManageAccounts: false,
+    canDeleteAndRestoreRecords: false,
     canRegisterPatient: true,
     canEditVitals: false,
     canEditDoctorPlan: false,
@@ -54,6 +57,7 @@ export const ROLE_PERMISSIONS: Record<
     shortBadge: 'Điều dưỡng',
     description: 'Đo sinh hiệu, chăm sóc điều dưỡng, theo dõi tuân thủ thuốc, nhập CLS & gọi nhắc bỏ trị',
     canManageAccounts: false,
+    canDeleteAndRestoreRecords: false,
     canRegisterPatient: true,
     canEditVitals: true,
     canEditDoctorPlan: false,
@@ -66,6 +70,7 @@ export const ROLE_PERMISSIONS: Record<
     shortBadge: 'Bác sĩ',
     description: 'Khám bệnh, chẩn đoán ICD-10, chỉ định phác đồ/đơn thuốc, đánh giá CLS & hẹn tái khám',
     canManageAccounts: false,
+    canDeleteAndRestoreRecords: false,
     canRegisterPatient: false,
     canEditVitals: true,
     canEditDoctorPlan: true,

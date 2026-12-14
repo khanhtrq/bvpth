@@ -12,10 +12,12 @@ import {
   MapPin,
   Plus,
   Printer,
+  RotateCcw,
   Shield,
   Stethoscope,
   Trash2,
   User,
+  X,
 } from 'lucide-react';
 import {
   DiseaseGroup,
@@ -48,11 +50,14 @@ import { PulmonaryAssessmentPanel } from './PulmonaryAssessmentPanel';
 
 interface RecordsViewProps {
   patients: OutpatientRecord[];
+  deletedPatients: OutpatientRecord[];
   accounts: StaffAccount[];
   currentUser: StaffAccount;
   initialSelectedId: string | null;
   onUpdatePatient: (updated: OutpatientRecord) => void;
   onDeletePatient: (patientId: string) => void;
+  onRestorePatient: (patientId: string) => void;
+  onPermanentDeletePatient: (patientId: string) => void;
   onPrintPatient: (patient: OutpatientRecord) => void;
   onSelectForVitals: (patientId: string) => void;
   onNavigateReception: () => void;
@@ -69,16 +74,20 @@ type EmrTab =
 
 export const RecordsView: React.FC<RecordsViewProps> = ({
   patients,
+  deletedPatients,
   accounts,
   currentUser,
   initialSelectedId,
   onUpdatePatient,
   onDeletePatient,
+  onRestorePatient,
+  onPermanentDeletePatient,
   onPrintPatient,
   onSelectForVitals,
   onNavigateReception,
 }) => {
   const perms = ROLE_PERMISSIONS[currentUser.role];
+  const [showTrashModal, setShowTrashModal] = useState(false);
 
   // Filters
   const [groupFilter, setGroupFilter] = useState<'all' | DiseaseGroup>('all');
@@ -477,6 +486,16 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
             >
               Tuân thủ &lt; 85%
             </button>
+            {perms.canDeleteAndRestoreRecords && (
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setShowTrashModal(true)}
+                title="Chỉ Quản trị viên (Admin) được xem và khôi phục hồ sơ đã xóa"
+              >
+                <RotateCcw size={14} /> Khôi phục hồ sơ ({deletedPatients.length})
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-primary btn-sm"
@@ -616,22 +635,22 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
                 >
                   <Printer size={14} /> In Bệnh án / Phiếu khám
                 </button>
-                {perms.canManageAccounts && (
+                {perms.canDeleteAndRestoreRecords && (
                   <button
                     type="button"
                     className="btn btn-danger btn-sm"
-                    title="Xóa hồ sơ ngoại trú (chỉ Quản trị viên)"
+                    title="Chuyển hồ sơ vào Thùng rác (Chỉ Admin)"
                     onClick={() => {
                       if (
                         window.confirm(
-                          `Xác nhận xóa vĩnh viễn hồ sơ ${activePatient.id} — ${activePatient.fullName}?`
+                          `Chuyển hồ sơ ${activePatient.id} — ${activePatient.fullName} vào mục Đã xóa? (Chỉ Admin mới có thể khôi phục lại)`
                         )
                       ) {
                         onDeletePatient(activePatient.id);
                       }
                     }}
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={14} /> Xóa hồ sơ
                   </button>
                 )}
               </div>
@@ -1515,6 +1534,126 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
           </div>
         )}
       </div>
+
+      {/* Admin-only Recycle Bin / Restore Records Modal */}
+      {showTrashModal && perms.canDeleteAndRestoreRecords && (
+        <div
+          className="modal-backdrop no-print"
+          onClick={() => setShowTrashModal(false)}
+        >
+          <div
+            className="modal-panel"
+            style={{ width: 'min(760px, 100%)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <RotateCcw size={18} color="var(--primary-dark)" />
+                <div>
+                  <h3 style={{ fontSize: 15.5, fontWeight: 700 }}>
+                    Thùng rác & Khôi phục Hồ sơ Ngoại trú (Chỉ Admin)
+                  </h3>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                    Các hồ sơ đã xóa được lưu tạm tại đây — chỉ tài khoản Quản trị (Admin) mới có quyền khôi phục hoặc xóa vĩnh viễn
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-outline btn-sm"
+                onClick={() => setShowTrashModal(false)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            <div className="modal-body">
+              {deletedPatients.length === 0 ? (
+                <div
+                  style={{
+                    textAlign: 'center',
+                    padding: 28,
+                    color: 'var(--text-muted)',
+                    fontSize: 13.5,
+                  }}
+                >
+                  Hiện không có hồ sơ bệnh án nào trong thùng rác.
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {deletedPatients.map((dp) => (
+                    <div
+                      key={dp.id}
+                      style={{
+                        padding: 12,
+                        borderRadius: 10,
+                        border: '1px solid var(--border-light)',
+                        background: 'var(--bg-surface-soft)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <strong className="tabular">{dp.id}</strong>
+                          <strong>{dp.fullName}</strong>
+                          <span className={`badge ${DISEASE_GROUP_META[dp.diseaseGroup].colorClass}`}>
+                            {DISEASE_GROUP_META[dp.diseaseGroup].shortLabel}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: 12, color: 'var(--text-muted)', marginTop: 3 }}>
+                          {dp.treatment.icd10} — {dp.treatment.diagnosis}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: 'var(--danger-text)', marginTop: 2 }}>
+                          Đã xóa lúc {dp.deletedAt || '—'} bởi {dp.deletedBy || 'Admin'}
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', gap: 8 }}>
+                        <button
+                          type="button"
+                          className="btn btn-primary btn-sm"
+                          onClick={() => onRestorePatient(dp.id)}
+                        >
+                          <RotateCcw size={13} /> Khôi phục hồ sơ
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-danger btn-sm"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Xóa VĨNH VIỄN hồ sơ ${dp.id} — ${dp.fullName}? Sau bước này sẽ không thể khôi phục được nữa.`
+                              )
+                            ) {
+                              onPermanentDeletePatient(dp.id);
+                            }
+                          }}
+                        >
+                          <Trash2 size={13} /> Xóa vĩnh viễn
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => setShowTrashModal(false)}
+              >
+                Đóng
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

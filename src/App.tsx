@@ -21,6 +21,7 @@ import { LoginScreen } from './components/LoginModal';
 import { PrintSlip } from './components/PrintSlip';
 
 const PATIENTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_outpatients_v3';
+const DELETED_PATIENTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_deleted_v3';
 const ACCOUNTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_accounts_v3';
 const SESSION_STORAGE_KEY = 'bv_phoi_thanh_hoa_session_v3';
 
@@ -49,6 +50,19 @@ export default function App() {
       // ignore
     }
     return INITIAL_ACCOUNTS;
+  });
+
+  const [deletedPatients, setDeletedPatients] = useState<OutpatientRecord[]>(() => {
+    try {
+      const saved = localStorage.getItem(DELETED_PATIENTS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
   });
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
@@ -82,6 +96,17 @@ export default function App() {
       // ignore
     }
   }, [patients]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        DELETED_PATIENTS_STORAGE_KEY,
+        JSON.stringify(deletedPatients)
+      );
+    } catch {
+      // ignore
+    }
+  }, [deletedPatients]);
 
   useEffect(() => {
     try {
@@ -198,15 +223,66 @@ export default function App() {
   };
 
   const handleDeletePatient = (patientId: string) => {
+    if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
+      showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền xóa hồ sơ.');
+      return;
+    }
     const target = patients.find((p) => p.id === patientId);
+    if (!target) return;
+    const nowTime = `${new Date().toTimeString().slice(0, 5)} ${formatDateVN(TODAY_ISO)}`;
+    const softDeleted: OutpatientRecord = {
+      ...target,
+      deletedAt: nowTime,
+      deletedBy: currentUser.fullName,
+    };
     setPatients((prev) => prev.filter((p) => p.id !== patientId));
+    setDeletedPatients((prev) => [softDeleted, ...prev]);
     if (selectedRecordId === patientId) {
       setSelectedRecordId(null);
     }
     showToast(
+      `Đã chuyển hồ sơ ${target.id} — ${target.fullName} vào Thùng rác (chỉ Admin khôi phục được)`
+    );
+  };
+
+  const handleRestorePatient = (patientId: string) => {
+    if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
+      showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền khôi phục hồ sơ.');
+      return;
+    }
+    const target = deletedPatients.find((p) => p.id === patientId);
+    if (!target) return;
+    const { deletedAt: _a, deletedBy: _b, ...cleanRecord } = target;
+    const restored: OutpatientRecord = {
+      ...cleanRecord,
+      visitLogs: [
+        {
+          id: `log-${Date.now()}`,
+          date: TODAY_ISO,
+          type: 'dieu_duong',
+          author: currentUser.fullName,
+          summary: `Khôi phục hồ sơ ngoại trú từ Thùng rác bởi Quản trị viên (${currentUser.fullName}).`,
+        },
+        ...cleanRecord.visitLogs,
+      ],
+    };
+    setDeletedPatients((prev) => prev.filter((p) => p.id !== patientId));
+    setPatients((prev) => [restored, ...prev]);
+    setSelectedRecordId(restored.id);
+    showToast(`Đã khôi phục hồ sơ ${restored.id} — ${restored.fullName}`);
+  };
+
+  const handlePermanentDeletePatient = (patientId: string) => {
+    if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
+      showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền xóa vĩnh viễn hồ sơ.');
+      return;
+    }
+    const target = deletedPatients.find((p) => p.id === patientId);
+    setDeletedPatients((prev) => prev.filter((p) => p.id !== patientId));
+    showToast(
       target
-        ? `Đã xóa hồ sơ ${target.id} — ${target.fullName}`
-        : 'Đã xóa hồ sơ ngoại trú'
+        ? `Đã xóa vĩnh viễn hồ sơ ${target.id} — ${target.fullName}`
+        : 'Đã xóa vĩnh viễn hồ sơ'
     );
   };
 
@@ -365,8 +441,13 @@ export default function App() {
     nextPatients: OutpatientRecord[],
     nextAccounts: StaffAccount[]
   ) => {
+    if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
+      showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền nạp bản sao lưu.');
+      return;
+    }
     setPatients(nextPatients);
     setAccounts(nextAccounts);
+    setDeletedPatients([]);
     if (!nextAccounts.some((a) => a.id === currentUserId)) {
       setCurrentUserId(nextAccounts[0]?.id || null);
     }
@@ -376,10 +457,16 @@ export default function App() {
   };
 
   const handleResetSampleData = () => {
+    if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
+      showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền khôi phục dữ liệu mẫu.');
+      return;
+    }
     setPatients(INITIAL_OUTPATIENTS);
     setAccounts(INITIAL_ACCOUNTS);
+    setDeletedPatients([]);
     setCurrentUserId(INITIAL_ACCOUNTS[0].id);
     localStorage.removeItem(PATIENTS_STORAGE_KEY);
+    localStorage.removeItem(DELETED_PATIENTS_STORAGE_KEY);
     localStorage.removeItem(ACCOUNTS_STORAGE_KEY);
     showToast('Đã khôi phục bộ dữ liệu mẫu Bệnh viện Phổi Thanh Hóa');
   };
@@ -422,11 +509,14 @@ export default function App() {
             {activeTab === 'records' && (
               <RecordsView
                 patients={filteredPatients}
+                deletedPatients={deletedPatients}
                 accounts={accounts}
                 currentUser={currentUser}
                 initialSelectedId={selectedRecordId}
                 onUpdatePatient={handleUpdatePatient}
                 onDeletePatient={handleDeletePatient}
+                onRestorePatient={handleRestorePatient}
+                onPermanentDeletePatient={handlePermanentDeletePatient}
                 onPrintPatient={handlePrintPatient}
                 onSelectForVitals={handleSelectForVitals}
                 onNavigateReception={() => setActiveTab('reception')}
@@ -467,6 +557,7 @@ export default function App() {
               <ReportsView
                 patients={filteredPatients}
                 accounts={accounts}
+                currentUser={currentUser}
                 onResetSampleData={handleResetSampleData}
                 onImportBackup={handleImportBackup}
                 onExportToast={showToast}

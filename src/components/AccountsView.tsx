@@ -558,20 +558,21 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                 <th>Chăm sóc ĐD & CAT/ACT</th>
                 <th>Cập nhật CLS Phổi</th>
                 <th>Chẩn đoán & Đơn thuốc BS</th>
+                <th>Xóa & Khôi phục Hồ sơ</th>
                 <th>Thêm / Sửa / Xóa Tài khoản</th>
               </tr>
             </thead>
             <tbody>
               {rolesList.map((r) => {
                 const p = ROLE_PERMISSIONS[r];
-                const cell = (ok: boolean) => (
+                const cell = (ok: boolean, denyLabel = '— Chỉ xem') => (
                   <span
                     style={{
                       fontWeight: 700,
                       color: ok ? 'var(--success-text)' : 'var(--text-muted)',
                     }}
                   >
-                    {ok ? '✓ Được phép' : '— Chỉ xem'}
+                    {ok ? '✓ Được phép' : denyLabel}
                   </span>
                 );
                 return (
@@ -584,7 +585,8 @@ export const AccountsView: React.FC<AccountsViewProps> = ({
                     <td>{cell(p.canEditNursingPlan)}</td>
                     <td>{cell(p.canAddLabs)}</td>
                     <td>{cell(p.canEditDoctorPlan)}</td>
-                    <td>{cell(p.canManageAccounts)}</td>
+                    <td>{cell(p.canDeleteAndRestoreRecords, '— Không')}</td>
+                    <td>{cell(p.canManageAccounts, '— Không')}</td>
                   </tr>
                 );
               })}
