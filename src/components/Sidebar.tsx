@@ -42,7 +42,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   }[] = [
     {
       id: 'dashboard',
-      label: 'Tổng quan Khoa Khám',
+      label: 'Trang chủ',
       icon: <LayoutDashboard size={18} />,
     },
     {
