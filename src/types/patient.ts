@@ -1,4 +1,4 @@
-export type UserRole = 'tiep_don' | 'dieu_duong' | 'bac_si';
+export type UserRole = 'admin' | 'tiep_don' | 'dieu_duong' | 'bac_si';
 
 export type DiseaseGroup = 'lao' | 'copd' | 'hen' | 'ho_hap_khac';
 
@@ -18,13 +18,32 @@ export type ClinicRoom =
   | 'PK 03 - Hô hấp Tổng quát'
   | 'PK 04 - Hậu lao & Phục hồi chức năng';
 
+export interface StaffAccount {
+  id: string;
+  username: string;
+  password: string;
+  fullName: string; // VD: ĐD. Khánh Trịnh, BS.CKI Nguyễn Văn Hùng
+  role: UserRole;
+  title: string; // VD: Điều dưỡng Đại học, Bác sĩ Chuyên khoa I
+  department: string; // VD: Khoa Khám bệnh - PK 01
+  phone: string;
+  active: boolean;
+  createdAt: string; // YYYY-MM-DD
+}
+
+export interface TwoTierAddress {
+  streetDetail: string; // Số nhà, thôn, xóm, tổ dân phố
+  commune: string; // Xã / Phường
+  province: string; // Tỉnh / Thành phố
+}
+
 export interface RespiratoryScreening {
   coughOver2Weeks: boolean;
-  hemoptysis: boolean; // Ho ra máu
-  eveningFever: boolean; // Sốt nhẹ về chiều
-  weightLoss: boolean; // Sụt cân không rõ nguyên nhân
-  tbContact: boolean; // Tiếp xúc người bệnh Lao
-  isolationRequired: boolean; // Yêu cầu đeo khẩu trang & phân luồng riêng
+  hemoptysis: boolean;
+  eveningFever: boolean;
+  weightLoss: boolean;
+  tbContact: boolean;
+  isolationRequired: boolean;
 }
 
 export interface VitalSigns {
@@ -38,19 +57,46 @@ export interface VitalSigns {
   temperature: number; // °C
   weight: number; // kg
   height: number; // cm
-  mmrcScore: 0 | 1 | 2 | 3 | 4; // Thang điểm khó thở mMRC
+  mmrcScore: 0 | 1 | 2 | 3 | 4;
   oxygenSupport: boolean;
   note?: string;
+}
+
+export type LabCategory =
+  | 'afb'
+  | 'genexpert'
+  | 'xray'
+  | 'spirometry'
+  | 'liver_blood';
+
+export interface PulmonaryLabResult {
+  id: string;
+  date: string; // YYYY-MM-DD
+  category: LabCategory;
+  testName: string;
+  result: string;
+  abnormal: boolean;
+  note?: string;
+  orderedBy?: string;
+}
+
+export interface VisitLogEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  type: 'kham_bs' | 'dieu_duong' | 'can_lam_sang' | 'nhac_hen';
+  author: string;
+  summary: string;
 }
 
 export interface TreatmentPlan {
   icd10: string;
   diagnosis: string;
-  regimenName: string; // VD: Phác đồ A1 (2RHZE/4RHE), ICS/LABA + SABA
-  phase?: string; // VD: Tháng thứ 2 (Giai đoạn tấn công)
+  regimenName: string;
+  phase?: string;
   startDate: string; // YYYY-MM-DD
   medications: string[];
   adherencePercent: number; // 0 - 100
+  sideEffects: string[]; // Tác dụng phụ thuốc (vàng da, buồn nôn, tê bì...)
   nextDispenseDate: string; // YYYY-MM-DD
   doctorNotes: string;
   nursingCareChecklist: {
@@ -64,20 +110,21 @@ export interface FollowUpReminder {
   nextAppointmentDate: string; // YYYY-MM-DD
   reason: string;
   status: 'sap_toi' | 'hom_nay' | 'qua_hen' | 'da_den';
-  riskLevel: 'thap' | 'trung_binh' | 'cao'; // Nguy cơ bỏ trị
+  riskLevel: 'thap' | 'trung_binh' | 'cao';
   lastContactedAt?: string;
   contactNote?: string;
 }
 
 export interface OutpatientRecord {
-  id: string; // Mã BN: BVP-260001
-  queueNumber: string; // STT: L01, C02, H03
+  id: string; // Mã hồ sơ ngoại trú: BVP-260101
+  queueNumber: string; // STT: L01, C01
   fullName: string;
   dob: string; // YYYY-MM-DD
   gender: Gender;
   phone: string;
   cccd: string;
-  address: string;
+  addressDetail: TwoTierAddress;
+  address: string; // Chuỗi đầy đủ (Số nhà/thôn, Xã/Phường, Tỉnh/TP)
   paymentType: PaymentType;
   bhytCode?: string;
   diseaseGroup: DiseaseGroup;
@@ -85,12 +132,14 @@ export interface OutpatientRecord {
   status: VisitStatus;
   visitDate: string; // YYYY-MM-DD
   checkInTime: string; // HH:mm
-  chiefComplaint: string; // Lý do đến khám
+  chiefComplaint: string;
   allergies: string;
   smokingHistory: string;
   screening: RespiratoryScreening;
   vitals?: VitalSigns;
   vitalHistory: VitalSigns[];
+  labResults: PulmonaryLabResult[];
+  visitLogs: VisitLogEntry[];
   treatment: TreatmentPlan;
   followUp: FollowUpReminder;
   assignedDoctor: string;
@@ -103,4 +152,5 @@ export type ActiveTab =
   | 'vitals'
   | 'records'
   | 'appointments'
-  | 'reports';
+  | 'reports'
+  | 'accounts';

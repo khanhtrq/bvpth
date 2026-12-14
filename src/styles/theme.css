@@ -486,6 +486,13 @@ textarea {
   align-items: start;
 }
 
+.emr-layout {
+  display: grid;
+  grid-template-columns: 320px 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
 /* Buttons (Strict Flat Style) */
 .btn {
   display: inline-flex;
@@ -965,6 +972,7 @@ table.flat-table tbody tr:hover {
   }
   .grid-main-side,
   .grid-vital-layout,
+  .emr-layout,
   .grid-2 {
     grid-template-columns: 1fr;
   }

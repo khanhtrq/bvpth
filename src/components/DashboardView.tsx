@@ -6,15 +6,22 @@ import {
   CalendarClock,
   CheckCircle2,
   ClipboardCheck,
+  FileText,
   ShieldAlert,
   Stethoscope,
+  UserCog,
   UserPlus,
   Users,
 } from 'lucide-react';
-import { ActiveTab, DiseaseGroup, OutpatientRecord, UserRole } from '../types/patient';
+import {
+  ActiveTab,
+  DiseaseGroup,
+  OutpatientRecord,
+  StaffAccount,
+} from '../types/patient';
 import {
   DISEASE_GROUP_META,
-  ROLE_META,
+  ROLE_PERMISSIONS,
   TODAY_ISO,
   VISIT_STATUS_META,
   calculateAge,
@@ -25,17 +32,17 @@ import {
 
 interface DashboardViewProps {
   patients: OutpatientRecord[];
-  role: UserRole;
+  currentUser: StaffAccount;
   onNavigate: (tab: ActiveTab) => void;
-  onOpenPatient: (patient: OutpatientRecord) => void;
+  onOpenPatientRecord: (patientId: string) => void;
   onSelectForVitals: (patientId: string) => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   patients,
-  role,
+  currentUser,
   onNavigate,
-  onOpenPatient,
+  onOpenPatientRecord,
   onSelectForVitals,
 }) => {
   const todayVisits = patients.filter((p) => p.visitDate === TODAY_ISO);
@@ -44,7 +51,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     (p) => p.status === 'cho_kham_bs' || p.status === 'dang_kham'
   );
   const overdueList = patients.filter((p) => p.followUp.status === 'qua_hen');
-
   const vitalAlertPatients = todayVisits.filter(
     (p) => evaluateVitalAlerts(p.vitals).length > 0
   );
@@ -57,60 +63,66 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   }));
 
   const maxDiseaseCount = Math.max(...diseaseCounts.map((d) => d.count), 1);
+  const roleInfo = ROLE_PERMISSIONS[currentUser.role];
 
   return (
     <>
       {/* Role Context Action Strip */}
-      <div className="alert-banner info" style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}>
+      <div
+        className="alert-banner info"
+        style={{ justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap' }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           <ClipboardCheck size={18} />
           <div>
-            <strong>Vai trò đang chọn: {ROLE_META[role].label}</strong> ({ROLE_META[role].staffName} — {ROLE_META[role].badge})
-            <div style={{ fontSize: 12, opacity: 0.9 }}>
-              {role === 'tiep_don' &&
-                'Ưu tiên tiếp đón mới, sàng lọc triệu chứng nghi Lao và phân luồng phòng khám an toàn.'}
-              {role === 'dieu_duong' &&
-                `Hiện có ${waitingVitals.length} người bệnh chờ đo sinh hiệu và ${overdueList.length} hồ sơ quá hẹn cần gọi nhắc.`}
-              {role === 'bac_si' &&
-                `Hiện có ${waitingDoctor.length} người bệnh đã có sinh hiệu sẵn sàng khám và cập nhật phác đồ.`}
-            </div>
+            <strong>
+              Xin chào {currentUser.fullName} — {roleInfo.label}
+            </strong>
+            <div style={{ fontSize: 12, opacity: 0.9 }}>{roleInfo.description}</div>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 8 }}>
-          {role === 'tiep_don' && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => onNavigate('records')}
+          >
+            <FileText size={14} /> Mở Hồ sơ Ngoại trú ({patients.length})
+          </button>
+          {roleInfo.canRegisterPatient && (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn btn-outline btn-sm"
               onClick={() => onNavigate('reception')}
             >
-              <UserPlus size={14} /> Tiếp đón người bệnh mới
+              <UserPlus size={14} /> Tiếp đón mới
             </button>
           )}
-          {role === 'dieu_duong' && (
-            <>
-              <button
-                type="button"
-                className="btn btn-primary btn-sm"
-                onClick={() => onNavigate('vitals')}
-              >
-                <Activity size={14} /> Đo sinh hiệu ({waitingVitals.length})
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline btn-sm"
-                onClick={() => onNavigate('appointments')}
-              >
-                <CalendarClock size={14} /> Gọi nhắc quá hẹn ({overdueList.length})
-              </button>
-            </>
-          )}
-          {role === 'bac_si' && (
+          {roleInfo.canEditVitals && waitingVitals.length > 0 && (
             <button
               type="button"
-              className="btn btn-primary btn-sm"
+              className="btn btn-outline btn-sm"
+              onClick={() => onNavigate('vitals')}
+            >
+              <Activity size={14} /> Đo sinh hiệu ({waitingVitals.length})
+            </button>
+          )}
+          {roleInfo.canManageAccounts && (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
+              onClick={() => onNavigate('accounts')}
+            >
+              <UserCog size={14} /> Nhân sự & Tài khoản
+            </button>
+          )}
+          {currentUser.role === 'bac_si' && (
+            <button
+              type="button"
+              className="btn btn-outline btn-sm"
               onClick={() => onNavigate('records')}
             >
-              <Stethoscope size={14} /> Mở danh sách khám ({waitingDoctor.length})
+              <Stethoscope size={14} /> Chờ khám BS ({waitingDoctor.length})
             </button>
           )}
         </div>
@@ -127,7 +139,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
           <div className="kpi-value tabular">{todayVisits.length}</div>
           <div className="kpi-meta">
-            Tổng quản lý ngoại trú: <strong className="tabular">{patients.length}</strong> hồ sơ
+            Tổng hồ sơ quản lý ngoại trú:{' '}
+            <strong className="tabular">{patients.length}</strong>
           </div>
         </div>
 
@@ -152,9 +165,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </div>
           </div>
           <div className="kpi-value tabular">{vitalAlertPatients.length}</div>
-          <div className="kpi-meta">
-            Cần ưu tiên xử trí hoặc theo dõi sát hô hấp
-          </div>
+          <div className="kpi-meta">Cần ưu tiên xử trí hoặc theo dõi sát hô hấp</div>
         </div>
 
         <div className={`kpi-card ${overdueList.length > 0 ? 'alert-card' : ''}`}>
@@ -219,7 +230,8 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <td>
                         <div style={{ fontWeight: 600 }}>{p.fullName}</div>
                         <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                          {p.id} • {calculateAge(p.dob)} tuổi ({p.gender})
+                          {p.id} • {calculateAge(p.dob)} tuổi ({p.gender}) •{' '}
+                          {p.addressDetail.commune}
                         </div>
                       </td>
                       <td>
@@ -227,7 +239,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           {DISEASE_GROUP_META[p.diseaseGroup].shortLabel}
                         </span>
                         {p.screening.isolationRequired && (
-                          <div style={{ fontSize: 11.5, color: 'var(--danger-text)', marginTop: 3, fontWeight: 600 }}>
+                          <div
+                            style={{
+                              fontSize: 11.5,
+                              color: 'var(--danger-text)',
+                              marginTop: 3,
+                              fontWeight: 600,
+                            }}
+                          >
                             • Phân luồng riêng / Khẩu trang
                           </div>
                         )}
@@ -254,13 +273,20 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           {VISIT_STATUS_META[p.status].label}
                         </span>
                         {hasCritical && (
-                          <div style={{ fontSize: 11, color: 'var(--danger-text)', fontWeight: 700, marginTop: 2 }}>
+                          <div
+                            style={{
+                              fontSize: 11,
+                              color: 'var(--danger-text)',
+                              fontWeight: 700,
+                              marginTop: 2,
+                            }}
+                          >
                             ⚠ Cảnh báo sinh hiệu
                           </div>
                         )}
                       </td>
                       <td>
-                        {p.status === 'cho_sinh_hieu' ? (
+                        {p.status === 'cho_sinh_hieu' && roleInfo.canEditVitals ? (
                           <button
                             type="button"
                             className="btn btn-primary btn-sm"
@@ -272,22 +298,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                           <button
                             type="button"
                             className="btn btn-outline btn-sm"
-                            onClick={() => onOpenPatient(p)}
+                            onClick={() => onOpenPatientRecord(p.id)}
                           >
-                            Xem hồ sơ
+                            Mở bệnh án
                           </button>
                         )}
                       </td>
                     </tr>
                   );
                 })}
-                {todayVisits.length === 0 && (
-                  <tr>
-                    <td colSpan={6} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 24 }}>
-                      Chưa có lượt khám nào trong ngày hôm nay.
-                    </td>
-                  </tr>
-                )}
               </tbody>
             </table>
           </div>
@@ -295,7 +314,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         {/* Right: Alerts & Distribution */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-          {/* Clinical Alerts */}
           <div className="card">
             <div className="card-header">
               <div className="card-title">
@@ -308,17 +326,28 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {vitalAlertPatients.map((p) => {
                 const alerts = evaluateVitalAlerts(p.vitals);
                 return (
-                  <div key={`alert-${p.id}`} className="alert-banner critical" style={{ flexDirection: 'column', gap: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+                  <div
+                    key={`alert-${p.id}`}
+                    className="alert-banner critical"
+                    style={{ flexDirection: 'column', gap: 4 }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        width: '100%',
+                        alignItems: 'center',
+                      }}
+                    >
                       <strong>
                         {p.queueNumber} — {p.fullName}
                       </strong>
                       <button
                         type="button"
                         className="btn btn-outline btn-sm"
-                        onClick={() => onOpenPatient(p)}
+                        onClick={() => onOpenPatientRecord(p.id)}
                       >
-                        Mở hồ sơ
+                        Mở bệnh án
                       </button>
                     </div>
                     {alerts.map((a, idx) => (
@@ -333,8 +362,19 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               {overdueList.map((p) => {
                 const diff = Math.abs(daysDiffFromToday(p.followUp.nextAppointmentDate));
                 return (
-                  <div key={`ov-${p.id}`} className="alert-banner warning" style={{ flexDirection: 'column', gap: 4 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%', alignItems: 'center' }}>
+                  <div
+                    key={`ov-${p.id}`}
+                    className="alert-banner warning"
+                    style={{ flexDirection: 'column', gap: 4 }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        width: '100%',
+                        alignItems: 'center',
+                      }}
+                    >
                       <strong>
                         Quá hẹn {diff} ngày: {p.fullName}
                       </strong>
@@ -359,14 +399,21 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               })}
 
               {vitalAlertPatients.length === 0 && overdueList.length === 0 && (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: 'var(--success-text)', fontWeight: 600 }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    color: 'var(--success-text)',
+                    fontWeight: 600,
+                  }}
+                >
                   <CheckCircle2 size={17} /> Không có cảnh báo nguy cơ nào cần xử trí gấp.
                 </div>
               )}
             </div>
           </div>
 
-          {/* Disease Group Flat Bar Breakdown */}
           <div className="card">
             <div className="card-header">
               <div className="card-title">Cơ cấu nhóm bệnh ngoại trú</div>
@@ -380,13 +427,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       <span style={{ fontWeight: 600 }}>
                         {DISEASE_GROUP_META[item.key].label}
                       </span>
-                      <span className="tabular" style={{ fontWeight: 700, color: 'var(--primary-dark)' }}>
+                      <span
+                        className="tabular"
+                        style={{ fontWeight: 700, color: 'var(--primary-dark)' }}
+                      >
                         {item.count} hồ sơ
                       </span>
                     </div>
                     <div className="progress-track">
                       <div
-                        className={`progress-fill ${item.key === 'lao' ? 'danger' : item.key === 'copd' ? 'warn' : ''}`}
+                        className={`progress-fill ${
+                          item.key === 'lao' ? 'danger' : item.key === 'copd' ? 'warn' : ''
+                        }`}
                         style={{ width: `${pct}%` }}
                       />
                     </div>

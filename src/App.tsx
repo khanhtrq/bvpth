@@ -1,8 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2 } from 'lucide-react';
-import { INITIAL_OUTPATIENTS } from './data/mockData';
-import { ActiveTab, OutpatientRecord, UserRole, VitalSigns } from './types/patient';
-import { ROLE_META, TODAY_ISO, formatDateVN } from './utils/medical';
+import { INITIAL_ACCOUNTS, INITIAL_OUTPATIENTS } from './data/mockData';
+import {
+  ActiveTab,
+  OutpatientRecord,
+  StaffAccount,
+  VitalSigns,
+} from './types/patient';
+import { ROLE_PERMISSIONS, TODAY_ISO, formatDateVN } from './utils/medical';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { DashboardView } from './components/DashboardView';
@@ -11,40 +16,91 @@ import { VitalsView } from './components/VitalsView';
 import { RecordsView } from './components/RecordsView';
 import { AppointmentsView } from './components/AppointmentsView';
 import { ReportsView } from './components/ReportsView';
-import { PatientDetailModal } from './components/PatientDetailModal';
+import { AccountsView } from './components/AccountsView';
+import { LoginScreen } from './components/LoginModal';
 import { PrintSlip } from './components/PrintSlip';
 
-const STORAGE_KEY = 'bv_phoi_thanh_hoa_outpatients_v1';
+const PATIENTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_outpatients_v2';
+const ACCOUNTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_accounts_v2';
+const SESSION_STORAGE_KEY = 'bv_phoi_thanh_hoa_session_v2';
 
 export default function App() {
   const [patients, setPatients] = useState<OutpatientRecord[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
     } catch {
-      // Fallback to initial sample dataset
+      // ignore
     }
     return INITIAL_OUTPATIENTS;
   });
 
+  const [accounts, setAccounts] = useState<StaffAccount[]>(() => {
+    try {
+      const saved = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return INITIAL_ACCOUNTS;
+  });
+
+  const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
+    try {
+      const saved = localStorage.getItem(SESSION_STORAGE_KEY);
+      if (saved === '__logged_out__') return null;
+      if (saved) return saved;
+    } catch {
+      // ignore
+    }
+    return INITIAL_ACCOUNTS[0].id;
+  });
+
+  const [showSwitchAccountModal, setShowSwitchAccountModal] = useState(false);
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
-  const [role, setRole] = useState<UserRole>('dieu_duong');
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVitalId, setSelectedVitalId] = useState<string | null>(null);
-  const [modalPatientId, setModalPatientId] = useState<string | null>(null);
+  const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
   const [printPatient, setPrintPatient] = useState<OutpatientRecord | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
+  const currentUser = useMemo(
+    () => accounts.find((a) => a.id === currentUserId) || null,
+    [accounts, currentUserId]
+  );
+
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
+      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(patients));
     } catch {
-      // Ignore storage quota issues
+      // ignore
     }
   }, [patients]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
+    } catch {
+      // ignore
+    }
+  }, [accounts]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        SESSION_STORAGE_KEY,
+        currentUserId ? currentUserId : '__logged_out__'
+      );
+    } catch {
+      // ignore
+    }
+  }, [currentUserId]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -62,16 +118,39 @@ export default function App() {
         p.id.toLowerCase().includes(q) ||
         p.queueNumber.toLowerCase().includes(q) ||
         p.phone.toLowerCase().includes(q) ||
+        p.address.toLowerCase().includes(q) ||
         (p.bhytCode || '').toLowerCase().includes(q) ||
+        p.treatment.icd10.toLowerCase().includes(q) ||
         p.treatment.diagnosis.toLowerCase().includes(q)
     );
   }, [patients, searchQuery]);
 
+  if (!currentUser) {
+    return (
+      <LoginScreen
+        accounts={accounts}
+        onLoginSuccess={(acc) => {
+          setCurrentUserId(acc.id);
+          setActiveTab('dashboard');
+          showToast(
+            `Đăng nhập thành công: ${acc.fullName} (${ROLE_PERMISSIONS[acc.role].label})`
+          );
+        }}
+      />
+    );
+  }
+
   const handleRegisterPatient = (record: OutpatientRecord) => {
     setPatients((prev) => [record, ...prev]);
+    setSelectedRecordId(record.id);
     showToast(
-      `Đã tiếp đón ${record.fullName} — Số thứ tự ${record.queueNumber} (${record.clinicRoom})`
+      `Đã tiếp đón ${record.fullName} — STT ${record.queueNumber} (${record.addressDetail.commune}, ${record.addressDetail.province})`
     );
+  };
+
+  const handleOpenPatientRecord = (patientId: string) => {
+    setSelectedRecordId(patientId);
+    setActiveTab('records');
   };
 
   const handleSelectForVitals = (patientId: string) => {
@@ -91,12 +170,22 @@ export default function App() {
           ...p,
           vitals,
           status: moveToDoctor ? 'cho_kham_bs' : p.status,
+          visitLogs: [
+            {
+              id: `log-${Date.now()}`,
+              date: TODAY_ISO,
+              type: 'dieu_duong',
+              author: currentUser.fullName,
+              summary: `Đo sinh hiệu: SpO₂ ${vitals.spo2}%, Mạch ${vitals.pulse} l/p, HA ${vitals.bpSys}/${vitals.bpDia} mmHg, Nhịp thở ${vitals.respRate} l/p, Cân nặng ${vitals.weight} kg.`,
+            },
+            ...p.visitLogs,
+          ],
         };
       })
     );
     showToast(
       moveToDoctor
-        ? 'Đã lưu dấu hiệu sinh tồn và chuyển người bệnh vào hàng chờ khám Bác sĩ'
+        ? 'Đã lưu sinh hiệu và chuyển người bệnh sang hàng chờ khám Bác sĩ'
         : 'Đã lưu tạm dấu hiệu sinh tồn'
     );
   };
@@ -105,7 +194,7 @@ export default function App() {
     setPatients((prev) =>
       prev.map((p) => (p.id === updated.id ? updated : p))
     );
-    showToast(`Đã cập nhật hồ sơ ngoại trú cho ${updated.fullName}`);
+    showToast(`Đã lưu thay đổi bệnh án ngoại trú cho ${updated.fullName}`);
   };
 
   const handleLogCallReminder = (
@@ -132,6 +221,16 @@ export default function App() {
             lastContactedAt: formatDateVN(TODAY_ISO),
             contactNote: note,
           },
+          visitLogs: [
+            {
+              id: `log-${Date.now()}`,
+              date: TODAY_ISO,
+              type: 'nhac_hen',
+              author: currentUser.fullName,
+              summary: `Gọi điện nhắc tái khám: ${note}`,
+            },
+            ...p.visitLogs,
+          ],
         };
       })
     );
@@ -152,6 +251,16 @@ export default function App() {
               checkInTime,
               status: 'cho_sinh_hieu',
               followUp: { ...p.followUp, status: 'da_den' },
+              visitLogs: [
+                {
+                  id: `log-${Date.now()}`,
+                  date: TODAY_ISO,
+                  type: 'dieu_duong',
+                  author: currentUser.fullName,
+                  summary: 'Người bệnh đến tái khám theo lịch hẹn — Chuyển đo sinh hiệu.',
+                },
+                ...p.visitLogs,
+              ],
             }
           : p
       )
@@ -168,15 +277,27 @@ export default function App() {
     }, 120);
   };
 
-  const handleResetSampleData = () => {
-    setPatients(INITIAL_OUTPATIENTS);
-    localStorage.removeItem(STORAGE_KEY);
-    showToast('Đã khôi phục toàn bộ dữ liệu mẫu Bệnh viện Phổi Thanh Hóa');
+  const handleAddAccount = (account: StaffAccount) => {
+    setAccounts((prev) => [...prev, account]);
+    showToast(
+      `Đã tạo tài khoản ${account.fullName} (${ROLE_PERMISSIONS[account.role].label})`
+    );
   };
 
-  const modalPatient = modalPatientId
-    ? patients.find((p) => p.id === modalPatientId) || null
-    : null;
+  const handleToggleAccountActive = (accountId: string) => {
+    setAccounts((prev) =>
+      prev.map((a) => (a.id === accountId ? { ...a, active: !a.active } : a))
+    );
+    showToast('Đã cập nhật trạng thái hoạt động của tài khoản nhân sự');
+  };
+
+  const handleResetSampleData = () => {
+    setPatients(INITIAL_OUTPATIENTS);
+    setAccounts(INITIAL_ACCOUNTS);
+    localStorage.removeItem(PATIENTS_STORAGE_KEY);
+    localStorage.removeItem(ACCOUNTS_STORAGE_KEY);
+    showToast('Đã khôi phục bộ dữ liệu mẫu Bệnh viện Phổi Thanh Hóa');
+  };
 
   return (
     <>
@@ -185,34 +306,52 @@ export default function App() {
           activeTab={activeTab}
           onSelectTab={setActiveTab}
           patients={patients}
+          accountsCount={accounts.length}
+          currentUser={currentUser}
         />
 
         <div className="main-area">
           <Topbar
             activeTab={activeTab}
-            role={role}
-            onRoleChange={(nextRole) => {
-              setRole(nextRole);
-              showToast(`Đã chuyển sang vai trò: ${ROLE_META[nextRole].label}`);
-            }}
+            currentUser={currentUser}
             searchQuery={searchQuery}
             onSearchChange={setSearchQuery}
+            onOpenSwitchAccount={() => setShowSwitchAccountModal(true)}
+            onLogout={() => {
+              setCurrentUserId(null);
+              setShowSwitchAccountModal(false);
+            }}
           />
 
           <main className="content-wrap">
             {activeTab === 'dashboard' && (
               <DashboardView
                 patients={filteredPatients}
-                role={role}
+                currentUser={currentUser}
                 onNavigate={setActiveTab}
-                onOpenPatient={(p) => setModalPatientId(p.id)}
+                onOpenPatientRecord={handleOpenPatientRecord}
                 onSelectForVitals={handleSelectForVitals}
+              />
+            )}
+
+            {activeTab === 'records' && (
+              <RecordsView
+                patients={filteredPatients}
+                accounts={accounts}
+                currentUser={currentUser}
+                initialSelectedId={selectedRecordId}
+                onUpdatePatient={handleUpdatePatient}
+                onPrintPatient={handlePrintPatient}
+                onSelectForVitals={handleSelectForVitals}
+                onNavigateReception={() => setActiveTab('reception')}
               />
             )}
 
             {activeTab === 'reception' && (
               <ReceptionView
                 patients={filteredPatients}
+                accounts={accounts}
+                currentUser={currentUser}
                 onRegisterPatient={handleRegisterPatient}
                 onSelectForVitals={handleSelectForVitals}
               />
@@ -225,15 +364,7 @@ export default function App() {
                 onSelectPatient={setSelectedVitalId}
                 onSaveVitals={handleSaveVitals}
                 onPrintPatient={handlePrintPatient}
-                staffName={ROLE_META[role].staffName}
-              />
-            )}
-
-            {activeTab === 'records' && (
-              <RecordsView
-                patients={filteredPatients}
-                onOpenPatient={(p) => setModalPatientId(p.id)}
-                onPrintPatient={handlePrintPatient}
+                currentUser={currentUser}
               />
             )}
 
@@ -242,7 +373,7 @@ export default function App() {
                 patients={filteredPatients}
                 onLogCallReminder={handleLogCallReminder}
                 onCheckInAppointment={handleCheckInAppointment}
-                onOpenPatient={(p) => setModalPatientId(p.id)}
+                onOpenPatient={(p) => handleOpenPatientRecord(p.id)}
               />
             )}
 
@@ -253,17 +384,37 @@ export default function App() {
                 onExportToast={showToast}
               />
             )}
+
+            {activeTab === 'accounts' && (
+              <AccountsView
+                accounts={accounts}
+                currentUser={currentUser}
+                onAddAccount={handleAddAccount}
+                onToggleActive={handleToggleAccountActive}
+                onSwitchUser={(acc) => {
+                  setCurrentUserId(acc.id);
+                  showToast(
+                    `Đã chuyển sang tài khoản: ${acc.fullName} (${ROLE_PERMISSIONS[acc.role].label})`
+                  );
+                }}
+              />
+            )}
           </main>
         </div>
       </div>
 
-      {modalPatient && (
-        <PatientDetailModal
-          patient={modalPatient}
-          role={role}
-          onClose={() => setModalPatientId(null)}
-          onUpdatePatient={handleUpdatePatient}
-          onPrint={handlePrintPatient}
+      {showSwitchAccountModal && (
+        <LoginScreen
+          isModal
+          accounts={accounts}
+          onCancel={() => setShowSwitchAccountModal(false)}
+          onLoginSuccess={(acc) => {
+            setCurrentUserId(acc.id);
+            setShowSwitchAccountModal(false);
+            showToast(
+              `Đã chuyển sang: ${acc.fullName} (${ROLE_PERMISSIONS[acc.role].label})`
+            );
+          }}
         />
       )}
 

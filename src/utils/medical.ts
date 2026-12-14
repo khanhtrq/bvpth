@@ -1,6 +1,7 @@
 import {
   ClinicRoom,
   DiseaseGroup,
+  LabCategory,
   OutpatientRecord,
   UserRole,
   VisitStatus,
@@ -9,29 +10,107 @@ import {
 
 export const TODAY_ISO = '2026-12-14';
 
-export const ROLE_META: Record<
+export const ROLE_PERMISSIONS: Record<
   UserRole,
-  { label: string; staffName: string; title: string; badge: string }
+  {
+    label: string;
+    shortBadge: string;
+    description: string;
+    canManageAccounts: boolean;
+    canRegisterPatient: boolean;
+    canEditVitals: boolean;
+    canEditDoctorPlan: boolean;
+    canEditNursingPlan: boolean;
+    canAddLabs: boolean;
+    canExportReports: boolean;
+  }
 > = {
+  admin: {
+    label: 'Quản trị / ĐD Trưởng',
+    shortBadge: 'Quản trị',
+    description: 'Toàn quyền quản lý nhân sự, phân quyền, hồ sơ ngoại trú và báo cáo',
+    canManageAccounts: true,
+    canRegisterPatient: true,
+    canEditVitals: true,
+    canEditDoctorPlan: true,
+    canEditNursingPlan: true,
+    canAddLabs: true,
+    canExportReports: true,
+  },
   tiep_don: {
-    label: 'Tiếp đón',
-    staffName: 'CN. Lê Thị Mai',
-    title: 'Tổ Tiếp đón & Phân luồng',
-    badge: 'Quầy tiếp đón số 01',
+    label: 'Tiếp đón & Phân luồng',
+    shortBadge: 'Tiếp đón',
+    description: 'Đăng ký người bệnh, sàng lọc phân luồng Lao, cập nhật hành chính & hẹn khám',
+    canManageAccounts: false,
+    canRegisterPatient: true,
+    canEditVitals: false,
+    canEditDoctorPlan: false,
+    canEditNursingPlan: false,
+    canAddLabs: false,
+    canExportReports: true,
   },
   dieu_duong: {
-    label: 'Điều dưỡng',
-    staffName: 'ĐD. Khánh Trịnh',
-    title: 'Điều dưỡng Đại học - Khoa Khám bệnh',
-    badge: 'Bàn Sinh hiệu & Quản lý ngoại trú',
+    label: 'Điều dưỡng Ngoại trú',
+    shortBadge: 'Điều dưỡng',
+    description: 'Đo sinh hiệu, chăm sóc điều dưỡng, theo dõi tuân thủ thuốc, nhập CLS & gọi nhắc bỏ trị',
+    canManageAccounts: false,
+    canRegisterPatient: true,
+    canEditVitals: true,
+    canEditDoctorPlan: false,
+    canEditNursingPlan: true,
+    canAddLabs: true,
+    canExportReports: true,
   },
   bac_si: {
-    label: 'Bác sĩ',
-    staffName: 'BS.CKI Nguyễn Văn Hùng',
-    title: 'Khoa Khám bệnh - Chuyên khoa Phổi',
-    badge: 'Phòng khám Chuyên khoa',
+    label: 'Bác sĩ Chuyên khoa',
+    shortBadge: 'Bác sĩ',
+    description: 'Khám bệnh, chẩn đoán ICD-10, chỉ định phác đồ/đơn thuốc, đánh giá CLS & hẹn tái khám',
+    canManageAccounts: false,
+    canRegisterPatient: false,
+    canEditVitals: true,
+    canEditDoctorPlan: true,
+    canEditNursingPlan: true,
+    canAddLabs: true,
+    canExportReports: true,
   },
 };
+
+export const LAB_CATEGORY_META: Record<
+  LabCategory,
+  { label: string; badgeClass: string }
+> = {
+  afb: { label: 'Soi đờm AFB', badgeClass: 'badge-tb' },
+  genexpert: { label: 'GeneXpert MTB/RIF', badgeClass: 'badge-tb' },
+  xray: { label: 'X-quang ngực', badgeClass: 'badge-asthma' },
+  spirometry: { label: 'Hô hấp ký (FEV1)', badgeClass: 'badge-copd' },
+  liver_blood: { label: 'Men gan / Máu', badgeClass: 'badge-other' },
+};
+
+export const COMMON_PULMONARY_ICD10 = [
+  { code: 'A15.0', name: 'Lao phổi có xác nhận vi khuẩn học (AFB+/GeneXpert+)' },
+  { code: 'A15.3', name: 'Lao phổi chẩn đoán lâm sàng / hình ảnh học' },
+  { code: 'A15.6', name: 'Viêm màng phổi do lao' },
+  { code: 'B90.9', name: 'Di chứng lao đường hô hấp (Hậu lao)' },
+  { code: 'J44.1', name: 'COPD đợt cấp' },
+  { code: 'J44.9', name: 'Bệnh phổi tắc nghẽn mạn tính (COPD) ổn định' },
+  { code: 'J45.0', name: 'Hen phế quản dị ứng' },
+  { code: 'J45.9', name: 'Hen phế quản không đặc hiệu' },
+  { code: 'J18.9', name: 'Viêm phổi cộng đồng' },
+  { code: 'J47', name: 'Giãn phế quản' },
+  { code: 'Z03.0', name: 'Theo dõi nghi mắc bệnh Lao phổi' },
+];
+
+export const COMMON_SIDE_EFFECTS = [
+  'Không có tác dụng phụ',
+  'Buồn nôn / chán ăn',
+  'Vàng da / củng mạc mắt (cảnh báo độc gan)',
+  'Tê bì tay chân (viêm thần kinh ngoại biên - INH)',
+  'Nổi mẩn ngứa / dị ứng da',
+  'Đau khớp / tăng acid uric (PZA)',
+  'Nhìn mờ / rối loạn sắc giác (EMB)',
+  'Khàn tiếng / nấm miệng (do hít ICS)',
+  'Run tay / hồi hộp (do thuốc giãn phế quản SABA)',
+];
 
 export const DISEASE_GROUP_META: Record<
   DiseaseGroup,
@@ -109,7 +188,8 @@ export function calculateBMI(weightKg: number, heightCm: number): {
   }
   const heightM = heightCm / 100;
   const bmi = Number((weightKg / (heightM * heightM)).toFixed(1));
-  if (bmi < 18.5) return { value: bmi, label: 'Thiếu cân (cần lưu ý dinh dưỡng)', level: 'low' };
+  if (bmi < 18.5)
+    return { value: bmi, label: 'Thiếu cân (cần hỗ trợ dinh dưỡng)', level: 'low' };
   if (bmi < 23) return { value: bmi, label: 'Bình thường', level: 'normal' };
   if (bmi < 25) return { value: bmi, label: 'Thừa cân', level: 'high' };
   return { value: bmi, label: 'Béo phì', level: 'high' };
@@ -188,26 +268,34 @@ export function daysDiffFromToday(isoDate: string): number {
   return Math.round((target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 }
 
-export function exportPatientsToExcelCsv(records: OutpatientRecord[], filename: string): void {
+export function exportPatientsToExcelCsv(
+  records: OutpatientRecord[],
+  filename: string
+): void {
   const headers = [
-    'Mã BN',
+    'Mã Hồ sơ BN',
     'STT',
     'Họ và tên',
     'Ngày sinh',
     'Tuổi',
     'Giới tính',
     'Số điện thoại',
-    'Địa chỉ',
+    'Số nhà / Thôn',
+    'Xã / Phường',
+    'Tỉnh / Thành phố',
     'Đối tượng',
     'Mã BHYT',
     'Nhóm bệnh',
     'Phòng khám',
+    'Bác sĩ phụ trách',
+    'Điều dưỡng phụ trách',
     'Trạng thái',
     'Mạch (l/p)',
     'Huyết áp (mmHg)',
     'SpO2 (%)',
     'Nhịp thở (l/p)',
     'Nhiệt độ (°C)',
+    'Cân nặng (kg)',
     'BMI',
     'mMRC',
     'Mã ICD-10',
@@ -227,7 +315,9 @@ export function exportPatientsToExcelCsv(records: OutpatientRecord[], filename: 
   };
 
   const rows = records.map((r) => {
-    const bmi = r.vitals ? calculateBMI(r.vitals.weight, r.vitals.height).value : '';
+    const bmi = r.vitals
+      ? calculateBMI(r.vitals.weight, r.vitals.height).value
+      : '';
     return [
       r.id,
       r.queueNumber,
@@ -236,17 +326,22 @@ export function exportPatientsToExcelCsv(records: OutpatientRecord[], filename: 
       calculateAge(r.dob),
       r.gender,
       r.phone,
-      r.address,
+      r.addressDetail.streetDetail,
+      r.addressDetail.commune,
+      r.addressDetail.province,
       r.paymentType === 'BHYT' ? 'BHYT' : 'Viện phí',
       r.bhytCode || '',
       DISEASE_GROUP_META[r.diseaseGroup].shortLabel,
       r.clinicRoom,
+      r.assignedDoctor,
+      r.assignedNurse,
       VISIT_STATUS_META[r.status].label,
       r.vitals?.pulse ?? '',
       r.vitals ? `${r.vitals.bpSys}/${r.vitals.bpDia}` : '',
       r.vitals?.spo2 ?? '',
       r.vitals?.respRate ?? '',
       r.vitals?.temperature ?? '',
+      r.vitals?.weight ?? '',
       bmi,
       r.vitals?.mmrcScore ?? '',
       r.treatment.icd10,
@@ -266,8 +361,8 @@ export function exportPatientsToExcelCsv(records: OutpatientRecord[], filename: 
       .join(',');
   });
 
-  // UTF-8 BOM so Microsoft Excel on Windows opens Vietnamese cleanly
-  const csvContent = '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\r\n');
+  const csvContent =
+    '\uFEFF' + [headers.map(escapeCsv).join(','), ...rows].join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');

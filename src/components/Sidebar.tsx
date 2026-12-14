@@ -7,21 +7,26 @@ import {
   FileText,
   LayoutDashboard,
   ShieldCheck,
+  UserCog,
   UserPlus,
 } from 'lucide-react';
-import { ActiveTab, OutpatientRecord } from '../types/patient';
-import { evaluateVitalAlerts } from '../utils/medical';
+import { ActiveTab, OutpatientRecord, StaffAccount } from '../types/patient';
+import { ROLE_PERMISSIONS, evaluateVitalAlerts } from '../utils/medical';
 
 interface SidebarProps {
   activeTab: ActiveTab;
   onSelectTab: (tab: ActiveTab) => void;
   patients: OutpatientRecord[];
+  accountsCount: number;
+  currentUser: StaffAccount;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeTab,
   onSelectTab,
   patients,
+  accountsCount,
+  currentUser,
 }) => {
   const waitingVitalsCount = patients.filter(
     (p) => p.status === 'cho_sinh_hieu'
@@ -46,6 +51,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <LayoutDashboard size={18} />,
     },
     {
+      id: 'records',
+      label: 'Quản lý Hồ sơ Ngoại trú',
+      icon: <FileText size={18} />,
+      badge: patients.length,
+    },
+    {
       id: 'reception',
       label: 'Tiếp đón & Phân luồng',
       icon: <UserPlus size={18} />,
@@ -56,12 +67,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: <Activity size={18} />,
       badge: waitingVitalsCount > 0 ? waitingVitalsCount : undefined,
       badgeAlert: criticalVitalCount > 0,
-    },
-    {
-      id: 'records',
-      label: 'Hồ sơ & Điều trị ngoại trú',
-      icon: <FileText size={18} />,
-      badge: patients.length,
     },
     {
       id: 'appointments',
@@ -75,6 +80,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       label: 'Thống kê & Xuất Excel',
       icon: <BarChart3 size={18} />,
     },
+    {
+      id: 'accounts',
+      label: 'Nhân sự & Phân quyền',
+      icon: <UserCog size={18} />,
+      badge: accountsCount,
+    },
   ];
 
   return (
@@ -85,11 +96,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
         <div className="brand-text">
           <h1>BV PHỔI THANH HÓA</h1>
-          <span>Quản lý Ngoại trú • Khoa Khám bệnh</span>
+          <span>EMR Ngoại trú • Phiên bản 2.0</span>
         </div>
       </div>
 
-      <div className="nav-section-label">Nghiệp vụ ngoại trú</div>
+      <div className="nav-section-label">Nghiệp vụ chuyên khoa</div>
       <nav className="nav-list" aria-label="Điều hướng chính">
         {navItems.map((item) => (
           <button
@@ -114,11 +125,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       <div className="sidebar-footer">
         <div className="sidebar-footer-title">
           <ShieldCheck size={15} />
-          <span>Lưu trữ cục bộ an toàn</span>
+          <span>{currentUser.fullName}</span>
         </div>
         <p>
-          Dữ liệu đang lưu trực tiếp trên máy tính của bạn. Có thể xuất Excel hoặc
-          in phiếu khám bất kỳ lúc nào.
+          Vai trò: <strong>{ROLE_PERMISSIONS[currentUser.role].label}</strong>
+          <br />
+          {currentUser.department}
         </p>
       </div>
     </aside>

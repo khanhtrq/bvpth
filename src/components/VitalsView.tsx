@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Activity, AlertTriangle, CheckCircle2, Printer } from 'lucide-react';
-import { OutpatientRecord, VitalSigns } from '../types/patient';
+import { Activity, AlertTriangle, CheckCircle2, Printer, Shield } from 'lucide-react';
+import { OutpatientRecord, StaffAccount, VitalSigns } from '../types/patient';
 import {
   DISEASE_GROUP_META,
   MMRC_LABELS,
+  ROLE_PERMISSIONS,
   TODAY_ISO,
   VISIT_STATUS_META,
   calculateAge,
@@ -17,7 +18,7 @@ interface VitalsViewProps {
   onSelectPatient: (id: string) => void;
   onSaveVitals: (patientId: string, vitals: VitalSigns, moveToDoctor: boolean) => void;
   onPrintPatient: (patient: OutpatientRecord) => void;
-  staffName: string;
+  currentUser: StaffAccount;
 }
 
 export const VitalsView: React.FC<VitalsViewProps> = ({
@@ -26,8 +27,10 @@ export const VitalsView: React.FC<VitalsViewProps> = ({
   onSelectPatient,
   onSaveVitals,
   onPrintPatient,
-  staffName,
+  currentUser,
 }) => {
+  const canEditVitals = ROLE_PERMISSIONS[currentUser.role].canEditVitals;
+  const staffName = currentUser.fullName;
   const orderedPatients = useMemo(() => {
     const today = patients.filter((p) => p.visitDate === TODAY_ISO);
     return [...today].sort((a, b) => {
@@ -379,22 +382,28 @@ export const VitalsView: React.FC<VitalsViewProps> = ({
             <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
               Người thực hiện: <strong>{staffName}</strong>
             </span>
-            <div style={{ display: 'flex', gap: 10 }}>
-              <button
-                type="button"
-                className="btn btn-outline"
-                onClick={() => handleSave(false)}
-              >
-                <Activity size={15} /> Lưu tạm sinh hiệu
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                onClick={() => handleSave(true)}
-              >
-                <CheckCircle2 size={15} /> Lưu & Chuyển Bác sĩ khám
-              </button>
-            </div>
+            {canEditVitals ? (
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn btn-outline"
+                  onClick={() => handleSave(false)}
+                >
+                  <Activity size={15} /> Lưu tạm sinh hiệu
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  onClick={() => handleSave(true)}
+                >
+                  <CheckCircle2 size={15} /> Lưu & Chuyển Bác sĩ khám
+                </button>
+              </div>
+            ) : (
+              <div style={{ fontSize: 12.5, color: 'var(--warning-text)', display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Shield size={14} /> Vai trò Tiếp đón chỉ xem sinh hiệu.
+              </div>
+            )}
           </div>
         </div>
       ) : (
