@@ -456,7 +456,8 @@ export const ReceptionView: React.FC<ReceptionViewProps> = ({
                   <div>
                     <div style={{ fontWeight: 700 }}>{p.fullName}</div>
                     <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
-                      {calculateAge(p.dob)} tuổi • {p.gender} • {p.checkInTime} • {p.paymentType}
+                      {calculateAge(p.dob)} tuổi • {p.gender} • {p.checkInTime} •{' '}
+                      {p.paymentType === 'BHYT' ? 'BHYT' : 'Viện phí'}
                     </div>
                   </div>
                 </div>
