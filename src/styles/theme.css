@@ -337,16 +337,87 @@ textarea {
 }
 
 .staff-pill {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   padding: 6px 11px;
   border-radius: var(--radius-md);
   background: var(--bg-accent-soft);
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   font-size: 12.5px;
   font-weight: 600;
   color: var(--primary-dark);
+}
+
+.staff-pill-btn {
+  cursor: pointer;
+  transition: background 0.14s ease;
+}
+
+.staff-pill-btn:hover {
+  background: var(--bg-accent-hover);
+}
+
+.staff-role-tag {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--primary-dark);
+  border: 1px solid var(--border-strong);
+}
+
+.account-menu-wrap {
+  position: relative;
+}
+
+.account-dropdown {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  width: 245px;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  padding: 6px;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.account-dropdown-header {
+  padding: 7px 9px 8px;
+  border-bottom: 1px solid var(--border-light);
+  margin-bottom: 2px;
+}
+
+.account-dropdown-item {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 8px 9px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  cursor: pointer;
+  text-align: left;
+}
+
+.account-dropdown-item:hover {
+  background: var(--bg-accent-soft);
+}
+
+.account-dropdown-item.danger {
+  color: var(--danger-text);
+}
+
+.account-dropdown-item.danger:hover {
+  background: var(--danger-bg);
 }
 
 /* Content Container */
@@ -996,7 +1067,7 @@ table.flat-table tbody tr:hover {
   .sidebar {
     position: static;
     height: auto;
-    padding: 12px 16px;
+    padding: 10px 14px;
     border-right: none;
     border-bottom: 1px solid var(--border-light);
   }
@@ -1010,11 +1081,40 @@ table.flat-table tbody tr:hover {
   }
   .sidebar-collapsible {
     display: none;
-    margin-top: 12px;
+    margin-top: 10px;
     padding-top: 10px;
     border-top: 1px solid var(--border-light);
   }
   .sidebar.mobile-open .sidebar-collapsible {
     display: flex;
+  }
+
+  /* Unstick topbar on mobile/narrow screens so it never blocks reading records */
+  .topbar {
+    position: static;
+    padding: 12px 14px;
+    gap: 10px;
+  }
+  .topbar-title-group h2 {
+    font-size: 15.5px;
+  }
+  .topbar-sub-detail {
+    display: none;
+  }
+  .topbar-controls {
+    width: 100%;
+    gap: 8px;
+  }
+  .search-box {
+    flex: 1;
+    min-width: 170px;
+    width: auto;
+  }
+  .content-wrap {
+    padding: 12px 12px 28px;
+    gap: 12px;
+  }
+  .card {
+    padding: 14px;
   }
 }

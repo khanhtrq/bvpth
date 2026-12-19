@@ -1,5 +1,5 @@
-import React from 'react';
-import { LogOut, RefreshCw, Search } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, LogOut, RefreshCw, Search } from 'lucide-react';
 import { ActiveTab, StaffAccount } from '../types/patient';
 import { ROLE_PERMISSIONS, TODAY_ISO, formatDateVN } from '../utils/medical';
 
@@ -18,7 +18,7 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
     subtitle: 'Theo dõi lưu lượng người bệnh, cảnh báo SpO₂ và bệnh nhân Lao quá hẹn',
   },
   records: {
-    title: 'Trung tâm Quản lý Hồ sơ Bệnh án Ngoại trú (EMR)',
+    title: 'Quản lý Hồ sơ Bệnh án Ngoại trú (EMR)',
     subtitle: 'Quản lý toàn diện hồ sơ Lao phổi, COPD, Hen phế quản, diễn biến sinh hiệu & cận lâm sàng',
   },
   reception: {
@@ -34,8 +34,8 @@ const TAB_TITLES: Record<ActiveTab, { title: string; subtitle: string }> = {
     subtitle: 'Theo dõi lịch lĩnh thuốc định kỳ và ghi nhận cuộc gọi nhắc tái khám',
   },
   reports: {
-    title: 'Thống kê nhanh trong ngày & Xuất Excel',
-    subtitle: 'Tổng hợp số liệu theo nhóm bệnh, đối tượng BHYT/Viện phí và xuất file báo cáo',
+    title: 'Thống kê nhanh trong ngày & Sao lưu SQLite',
+    subtitle: 'Tổng hợp số liệu theo nhóm bệnh, đối tượng BHYT/Viện phí và tải file báo cáo',
   },
   accounts: {
     title: 'Quản lý Nhân sự, Tài khoản & Phân quyền',
@@ -51,8 +51,21 @@ export const Topbar: React.FC<TopbarProps> = ({
   onOpenSwitchAccount,
   onLogout,
 }) => {
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
   const meta = TAB_TITLES[activeTab];
   const roleInfo = ROLE_PERMISSIONS[currentUser.role];
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    return () => document.removeEventListener('mousedown', handleOutside);
+  }, []);
 
   return (
     <header className="topbar no-print">
@@ -60,8 +73,8 @@ export const Topbar: React.FC<TopbarProps> = ({
         <h2>{meta.title}</h2>
         <div className="topbar-subtitle">
           <span>Ngày {formatDateVN(TODAY_ISO)}</span>
-          <span>•</span>
-          <span>{meta.subtitle}</span>
+          <span className="topbar-sub-detail">•</span>
+          <span className="topbar-sub-detail">{meta.subtitle}</span>
         </div>
       </div>
 
@@ -76,39 +89,53 @@ export const Topbar: React.FC<TopbarProps> = ({
           />
         </div>
 
-        <div className="staff-pill" title={`${currentUser.title} — ${currentUser.department}`}>
-          <span>{currentUser.fullName}</span>
-          <span
-            style={{
-              fontSize: 11,
-              padding: '1px 7px',
-              borderRadius: 999,
-              background: '#ffffff',
-              color: 'var(--primary-dark)',
-              border: '1px solid var(--border-strong)',
-            }}
+        {/* Compact Account Dropdown Pill */}
+        <div className="account-menu-wrap" ref={menuRef}>
+          <button
+            type="button"
+            className="staff-pill staff-pill-btn"
+            onClick={() => setAccountMenuOpen((v) => !v)}
+            aria-expanded={accountMenuOpen}
+            title={`${currentUser.title} — ${currentUser.department}`}
           >
-            {roleInfo.shortBadge}
-          </span>
+            <span className="staff-pill-name">{currentUser.fullName}</span>
+            <span className="staff-role-tag">{roleInfo.shortBadge}</span>
+            <ChevronDown size={14} />
+          </button>
+
+          {accountMenuOpen && (
+            <div className="account-dropdown" role="menu">
+              <div className="account-dropdown-header">
+                <div style={{ fontWeight: 700, fontSize: 13 }}>{currentUser.fullName}</div>
+                <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                  {roleInfo.label} • {currentUser.department}
+                </div>
+              </div>
+              <button
+                type="button"
+                className="account-dropdown-item"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  onOpenSwitchAccount();
+                }}
+              >
+                <RefreshCw size={14} />
+                <span>Đổi tài khoản khác</span>
+              </button>
+              <button
+                type="button"
+                className="account-dropdown-item danger"
+                onClick={() => {
+                  setAccountMenuOpen(false);
+                  onLogout();
+                }}
+              >
+                <LogOut size={14} />
+                <span>Đăng xuất</span>
+              </button>
+            </div>
+          )}
         </div>
-
-        <button
-          type="button"
-          className="btn btn-outline btn-sm"
-          onClick={onOpenSwitchAccount}
-          title="Đổi nhanh tài khoản nhân sự khác"
-        >
-          <RefreshCw size={13} /> Đổi tài khoản
-        </button>
-
-        <button
-          type="button"
-          className="btn btn-soft btn-sm"
-          onClick={onLogout}
-          title="Đăng xuất khỏi hệ thống"
-        >
-          <LogOut size={13} /> Đăng xuất
-        </button>
       </div>
     </header>
   );
