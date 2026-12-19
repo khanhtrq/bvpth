@@ -102,7 +102,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
         <div className="brand-text">
           <h1>BV PHỔI THANH HÓA</h1>
-          <span>EMR Ngoại trú • v4.0 SQLite</span>
+          <span>Phần mềm quản lý người bệnh ngoại trú</span>
         </div>
       </div>
 
