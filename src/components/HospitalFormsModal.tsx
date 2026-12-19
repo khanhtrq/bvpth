@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { HospitalFormType, OutpatientRecord } from '../types/patient';
+import { LungEmblem } from './LungEmblem';
 import {
   DISEASE_GROUP_META,
   MMRC_LABELS,
@@ -341,13 +342,16 @@ export const HospitalFormDocument: React.FC<{ config: PrintFormConfig }> = ({
           gap: 12,
         }}
       >
-        <div>
-          <div style={{ fontWeight: 700, fontSize: 12 }}>SỞ Y TẾ TỈNH THANH HÓA</div>
-          <div style={{ fontWeight: 700, fontSize: 15, color: '#104f33' }}>
-            BỆNH VIỆN PHỔI THANH HÓA
-          </div>
-          <div style={{ fontSize: 11.5 }}>
-            Khoa Khám bệnh & Quản lý Người bệnh Ngoại trú
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <LungEmblem size={50} />
+          <div>
+            <div style={{ fontWeight: 700, fontSize: 12 }}>SỞ Y TẾ TỈNH THANH HÓA</div>
+            <div style={{ fontWeight: 700, fontSize: 15, color: '#104f33' }}>
+              BỆNH VIỆN PHỔI THANH HÓA
+            </div>
+            <div style={{ fontSize: 11.5 }}>
+              Khoa Khám bệnh & Quản lý Người bệnh Ngoại trú
+            </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: 12 }}>

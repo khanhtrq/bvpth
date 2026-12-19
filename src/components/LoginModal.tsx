@@ -58,7 +58,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       <div style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
           <div className="brand-emblem">
-            <LungEmblem size={23} />
+            <LungEmblem size={42} />
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--primary-dark)' }}>

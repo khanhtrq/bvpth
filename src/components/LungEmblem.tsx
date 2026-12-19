@@ -1,26 +1,21 @@
 import React from 'react';
+import hospitalLogo from '../assets/logo-bv-phoi-thanh-hoa.png';
 
-export const LungEmblem: React.FC<{ size?: number }> = ({ size = 22 }) => (
-  <svg
+export const LungEmblem: React.FC<{ size?: number }> = ({ size = 40 }) => (
+  <img
+    src={hospitalLogo}
+    alt="Logo Bệnh viện Phổi Thanh Hóa"
     width={size}
     height={size}
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="1.9"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    {/* Trachea */}
-    <path d="M12 3v7" />
-    <path d="M12 10 8.5 12.5" />
-    <path d="M12 10 15.5 12.5" />
-    {/* Left Lung */}
-    <path d="M9 8.2C6.4 8.4 4.2 11 3.8 14.8c-.3 2.7.5 4.9 2.4 5.2 1.6.2 3.1-.7 3.6-2.1.4-1.2.4-4.2.2-6.6" />
-    {/* Right Lung */}
-    <path d="M15 8.2c2.6.2 4.8 2.8 5.2 6.6.3 2.7-.5 4.9-2.4 5.2-1.6.2-3.1-.7-3.6-2.1-.4-1.2-.4-4.2-.2-6.6" />
-  </svg>
+    style={{
+      width: size,
+      height: size,
+      objectFit: 'contain',
+      borderRadius: '50%',
+      display: 'block',
+      flexShrink: 0,
+    }}
+  />
 );
 
 export function getStaffInitials(fullName: string): string {

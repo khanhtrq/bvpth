@@ -86,7 +86,7 @@ export const Topbar: React.FC<TopbarProps> = ({
         {/* Mobile Brand Emblem + Page Title */}
         <div className="topbar-left">
           <div className="mobile-brand-dot" aria-hidden="true">
-            <LungEmblem size={18} />
+            <LungEmblem size={36} />
           </div>
           <div className="topbar-title-group">
             <h2 className="desktop-title">{meta.title}</h2>

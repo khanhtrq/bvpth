@@ -98,7 +98,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
     <aside className="sidebar no-print">
       <div className="brand-box">
         <div className="brand-emblem" aria-hidden="true">
-          <LungEmblem size={23} />
+          <LungEmblem size={42} />
         </div>
         <div className="brand-text">
           <h1>BV PHỔI THANH HÓA</h1>
