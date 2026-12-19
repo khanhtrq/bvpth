@@ -24,6 +24,9 @@ import { HospitalFormsModal, PrintFormConfig } from './components/HospitalFormsM
 import { PrintSlip } from './components/PrintSlip';
 
 const SESSION_STORAGE_KEY = 'bv_phoi_thanh_hoa_session_v4';
+const FALLBACK_PATIENTS_KEY = 'bv_phoi_thanh_hoa_web_patients_v4';
+const FALLBACK_DELETED_KEY = 'bv_phoi_thanh_hoa_web_deleted_v4';
+const FALLBACK_ACCOUNTS_KEY = 'bv_phoi_thanh_hoa_web_accounts_v4';
 
 export default function App() {
   const [patients, setPatients] = useState<OutpatientRecord[]>(INITIAL_OUTPATIENTS);
@@ -65,8 +68,28 @@ export default function App() {
       setDbConnected(true);
     } catch {
       setDbConnected(false);
+      // Load browser-saved demo state when running on static GitHub Pages
+      try {
+        const sp = localStorage.getItem(FALLBACK_PATIENTS_KEY);
+        const sd = localStorage.getItem(FALLBACK_DELETED_KEY);
+        const sa = localStorage.getItem(FALLBACK_ACCOUNTS_KEY);
+        if (sp) {
+          const parsed = JSON.parse(sp);
+          if (Array.isArray(parsed)) setPatients(parsed);
+        }
+        if (sd) {
+          const parsed = JSON.parse(sd);
+          if (Array.isArray(parsed)) setDeletedPatients(parsed);
+        }
+        if (sa) {
+          const parsed = JSON.parse(sa);
+          if (Array.isArray(parsed) && parsed.length > 0) setAccounts(parsed);
+        }
+      } catch {
+        // ignore storage errors
+      }
       if (!silent) {
-        showToast('Không kết nối được SQLite API — đang dùng dữ liệu tạm trên trình duyệt');
+        showToast('Đang chạy ở chế độ Web Demo — dữ liệu lưu riêng trên trình duyệt của bạn');
       }
     } finally {
       setLoadingDb(false);
@@ -76,6 +99,17 @@ export default function App() {
   useEffect(() => {
     void syncFromSqlite(true);
   }, []);
+
+  useEffect(() => {
+    if (loadingDb || dbConnected) return;
+    try {
+      localStorage.setItem(FALLBACK_PATIENTS_KEY, JSON.stringify(patients));
+      localStorage.setItem(FALLBACK_DELETED_KEY, JSON.stringify(deletedPatients));
+      localStorage.setItem(FALLBACK_ACCOUNTS_KEY, JSON.stringify(accounts));
+    } catch {
+      // ignore
+    }
+  }, [loadingDb, dbConnected, patients, deletedPatients, accounts]);
 
   useEffect(() => {
     try {

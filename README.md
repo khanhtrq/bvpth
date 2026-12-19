@@ -32,15 +32,24 @@ Hệ thống quản lý hồ sơ bệnh án ngoại trú chuyên khoa Phổi (**
 
 ---
 
-## Cách cài đặt và chạy trên máy tính
+## Xem thử trực tuyến & Cách chạy trên máy tính
 
+### 1. Xem thử nhanh trên Web (GitHub Pages — không cần cài đặt)
+👉 **https://khanhtrq.github.io/bvpth/**  
+*(Dành để xem thử giao diện, test phân quyền và 5 biểu mẫu in trên mọi máy tính/điện thoại; dữ liệu mẫu lưu độc lập trên trình duyệt của từng người xem.)*
+
+### 2. Chạy thật với Cơ sở dữ liệu SQLite trên Windows (Nhấn đúp chuột)
 Yêu cầu: **Node.js 22.5+** (khuyến nghị Node.js 24/26 có sẵn `node:sqlite`).
+
+- **Cách nhanh nhất (Windows):** Tải thư mục dự án về và nhấn đúp chuột vào tệp **`Khoi_Dong_Phan_Mem.bat`**. Phần mềm sẽ tự cài thư viện (nếu lần đầu), chạy SQLite API + giao diện Web và tự mở trình duyệt tại `http://localhost:5173/`.
+- **Chạy nhiều máy chung 1 CSDL SQLite trong mạng LAN/Wifi nội bộ Khoa:** Khi khởi động, cửa sổ đen sẽ hiện địa chỉ **`Mang LAN/Wifi : http://192.168.x.x:5173/`**. Các máy khác của Tiếp đón – Điều dưỡng – Bác sĩ cùng mạng nội bộ chỉ cần mở trình duyệt gõ đúng địa chỉ đó để dùng chung dữ liệu theo thời gian thực!
+- **Hoặc chạy bằng dòng lệnh:**
 
 ```bash
 # 1. Cài đặt thư viện
 npm install
 
-# 2. Khởi chạy đồng thời SQLite API (cổng 3001) và Giao diện Web (cổng 5173)
+# 2. Khởi chạy đồng thời SQLite API (cổng 3001) và Giao diện Web LAN (cổng 5173)
 npm run dev
 ```
 
