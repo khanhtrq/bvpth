@@ -12,6 +12,7 @@ import { ROLE_PERMISSIONS, TODAY_ISO, formatDateVN } from './utils/medical';
 import { sqliteApi } from './utils/api';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
+import { MobileBottomNav } from './components/MobileBottomNav';
 import { DashboardView } from './components/DashboardView';
 import { ReceptionView } from './components/ReceptionView';
 import { VitalsView } from './components/VitalsView';
@@ -740,6 +741,15 @@ export default function App() {
       )}
 
       <PrintSlip config={printConfig} />
+
+      <MobileBottomNav
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        patients={patients}
+        accountsCount={accounts.length}
+        dbConnected={dbConnected}
+        dbFileName={dbFileName}
+      />
 
       {toast && (
         <div className="toast no-print" role="status" aria-live="polite">

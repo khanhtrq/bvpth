@@ -1,11 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import {
   Activity,
   BarChart3,
   CalendarClock,
-  ChevronDown,
-  ChevronUp,
-  ClipboardList,
   Database,
   FileText,
   LayoutDashboard,
@@ -15,6 +12,7 @@ import {
 } from 'lucide-react';
 import { ActiveTab, OutpatientRecord, StaffAccount } from '../types/patient';
 import { ROLE_PERMISSIONS, evaluateVitalAlerts } from '../utils/medical';
+import { LungEmblem } from './LungEmblem';
 
 interface SidebarProps {
   activeTab: ActiveTab;
@@ -35,7 +33,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
   dbConnected,
   dbFileName,
 }) => {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const waitingVitalsCount = patients.filter(
     (p) => p.status === 'cho_sinh_hieu'
@@ -97,33 +94,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
-  const handlePick = (id: ActiveTab) => {
-    onSelectTab(id);
-    setMobileMenuOpen(false);
-  };
-
   return (
-    <aside className={`sidebar no-print ${mobileMenuOpen ? 'mobile-open' : ''}`}>
-      <div className="brand-box" style={{ justifyContent: 'space-between' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-          <div className="brand-emblem" aria-hidden="true">
-            <ClipboardList size={22} />
-          </div>
-          <div className="brand-text">
-            <h1>BV PHỔI THANH HÓA</h1>
-            <span>EMR Ngoại trú • v4.0 SQLite</span>
-          </div>
+    <aside className="sidebar no-print">
+      <div className="brand-box">
+        <div className="brand-emblem" aria-hidden="true">
+          <LungEmblem size={23} />
         </div>
-
-        <button
-          type="button"
-          className="btn btn-soft btn-sm mobile-menu-toggle"
-          onClick={() => setMobileMenuOpen((v) => !v)}
-          aria-expanded={mobileMenuOpen}
-        >
-          <span>Menu</span>
-          {mobileMenuOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-        </button>
+        <div className="brand-text">
+          <h1>BV PHỔI THANH HÓA</h1>
+          <span>EMR Ngoại trú • v4.0 SQLite</span>
+        </div>
       </div>
 
       <div className="sidebar-collapsible">
@@ -134,7 +114,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               key={item.id}
               type="button"
               className={`nav-item ${activeTab === item.id ? 'active' : ''}`}
-              onClick={() => handlePick(item.id)}
+              onClick={() => onSelectTab(item.id)}
             >
               <span className="nav-item-left">
                 {item.icon}

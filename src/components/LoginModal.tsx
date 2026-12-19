@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { ClipboardList, KeyRound, Lock, LogIn, ShieldCheck, User } from 'lucide-react';
+import { KeyRound, Lock, LogIn, ShieldCheck, User } from 'lucide-react';
 import { StaffAccount } from '../types/patient';
 import { ROLE_PERMISSIONS } from '../utils/medical';
+import { LungEmblem } from './LungEmblem';
 
 interface LoginScreenProps {
   accounts: StaffAccount[];
@@ -57,7 +58,7 @@ export const LoginScreen: React.FC<LoginScreenProps> = ({
       <div style={{ padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
           <div className="brand-emblem">
-            <ClipboardList size={22} />
+            <LungEmblem size={23} />
           </div>
           <div>
             <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--primary-dark)' }}>
