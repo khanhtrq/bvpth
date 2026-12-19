@@ -93,18 +93,18 @@ textarea {
 .brand-box {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 10px 10px 16px;
+  gap: 12px;
+  padding: 6px 6px 16px;
   border-bottom: 1px solid var(--border-light);
   margin-bottom: 14px;
 }
 
 .brand-emblem {
-  width: 44px;
-  height: 44px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
   background: #ffffff;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -265,11 +265,11 @@ textarea {
 
 .mobile-brand-dot {
   display: none;
-  width: 38px;
-  height: 38px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: #ffffff;
-  border: 1px solid var(--border-light);
+  border: 1px solid var(--border-strong);
   align-items: center;
   justify-content: center;
   flex-shrink: 0;

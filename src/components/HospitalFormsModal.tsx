@@ -342,8 +342,8 @@ export const HospitalFormDocument: React.FC<{ config: PrintFormConfig }> = ({
           gap: 12,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-          <LungEmblem size={50} />
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <LungEmblem size={64} />
           <div>
             <div style={{ fontWeight: 700, fontSize: 12 }}>SỞ Y TẾ TỈNH THANH HÓA</div>
             <div style={{ fontWeight: 700, fontSize: 15, color: '#104f33' }}>
