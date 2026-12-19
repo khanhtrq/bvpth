@@ -633,7 +633,7 @@ export const RecordsView: React.FC<RecordsViewProps> = ({
                   className="btn btn-primary btn-sm"
                   onClick={() => onPrintPatient(activePatient)}
                 >
-                  <Printer size={14} /> In Bệnh án / Phiếu khám
+                  <Printer size={14} /> Biểu mẫu & In phiếu (5 mẫu)
                 </button>
                 {perms.canDeleteAndRestoreRecords && (
                   <button

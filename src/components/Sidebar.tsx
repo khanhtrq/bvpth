@@ -6,6 +6,7 @@ import {
   ChevronDown,
   ChevronUp,
   ClipboardList,
+  Database,
   FileText,
   LayoutDashboard,
   ShieldCheck,
@@ -21,6 +22,8 @@ interface SidebarProps {
   patients: OutpatientRecord[];
   accountsCount: number;
   currentUser: StaffAccount;
+  dbConnected: boolean;
+  dbFileName: string;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -29,6 +32,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
   patients,
   accountsCount,
   currentUser,
+  dbConnected,
+  dbFileName,
 }) => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -106,7 +111,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <div className="brand-text">
             <h1>BV PHỔI THANH HÓA</h1>
-            <span>EMR Ngoại trú • Phiên bản 3.0</span>
+            <span>EMR Ngoại trú • v4.0 SQLite</span>
           </div>
         </div>
 
@@ -151,9 +156,27 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </div>
           <p>
             Vai trò: <strong>{ROLE_PERMISSIONS[currentUser.role].label}</strong>
-            <br />
-            {currentUser.department}
           </p>
+          <div
+            style={{
+              marginTop: 8,
+              paddingTop: 8,
+              borderTop: '1px solid var(--border-light)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 11.5,
+              fontWeight: 600,
+              color: dbConnected ? 'var(--success-text)' : 'var(--warning-text)',
+            }}
+          >
+            <Database size={13} />
+            <span>
+              {dbConnected
+                ? `SQLite: ${dbFileName}`
+                : 'Chế độ ngoại tuyến (Local)'}
+            </span>
+          </div>
         </div>
       </div>
     </aside>

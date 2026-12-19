@@ -1,11 +1,12 @@
 {
   "name": "bv-phoi-thanh-hoa-ngoai-tru",
   "private": true,
-  "version": "1.0.0",
-  "description": "Phần mềm Quản lý Người bệnh Ngoại trú - Bệnh viện Phổi Thanh Hóa",
+  "version": "4.0.0",
+  "description": "Phần mềm Quản lý Người bệnh Ngoại trú (SQLite EMR) - Bệnh viện Phổi Thanh Hóa",
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5173",
+    "dev": "node scripts/dev.mjs",
+    "server": "node server/index.mjs",
     "build": "tsc -b && vite build",
     "preview": "vite preview --port 5173"
   },

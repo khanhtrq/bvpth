@@ -8,7 +8,12 @@ import {
   ShieldCheck,
   Upload,
 } from 'lucide-react';
-import { DiseaseGroup, OutpatientRecord, StaffAccount } from '../types/patient';
+import {
+  AuditLogEntry,
+  DiseaseGroup,
+  OutpatientRecord,
+  StaffAccount,
+} from '../types/patient';
 import {
   DISEASE_GROUP_META,
   ROLE_PERMISSIONS,
@@ -20,6 +25,9 @@ import {
 interface ReportsViewProps {
   patients: OutpatientRecord[];
   accounts: StaffAccount[];
+  auditLogs: AuditLogEntry[];
+  dbConnected: boolean;
+  dbFileName: string;
   currentUser: StaffAccount;
   onResetSampleData: () => void;
   onImportBackup: (patients: OutpatientRecord[], accounts: StaffAccount[]) => void;
@@ -29,6 +37,9 @@ interface ReportsViewProps {
 export const ReportsView: React.FC<ReportsViewProps> = ({
   patients,
   accounts,
+  auditLogs,
+  dbConnected,
+  dbFileName,
   currentUser,
   onResetSampleData,
   onImportBackup,
@@ -269,19 +280,34 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <Database size={18} color="var(--primary-dark)" />
                 <div>
-                  <strong>Sao lưu & Phục hồi toàn bộ hệ thống (.json)</strong>
+                  <strong>Cơ sở dữ liệu SQLite ({dbFileName}) & Sao lưu</strong>
                   <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                    Lưu cả {patients.length} hồ sơ bệnh án và {accounts.length} tài khoản nhân sự để chuyển máy an toàn
+                    {dbConnected
+                      ? `Đang kết nối SQLite thật (${patients.length} hồ sơ • ${accounts.length} tài khoản)`
+                      : 'Đang dùng lưu trữ tạm trình duyệt'}
                   </div>
                 </div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                {dbConnected && (
+                  <a
+                    href="/api/backup/sqlite"
+                    download="bv_phoi_thanh_hoa.db"
+                    className="btn btn-primary btn-sm"
+                    style={{ textDecoration: 'none' }}
+                    onClick={() =>
+                      onExportToast('Đang tải file cơ sở dữ liệu SQLite (.db)')
+                    }
+                  >
+                    <Database size={14} /> Tải file SQLite (.db)
+                  </a>
+                )}
                 <button
                   type="button"
-                  className="btn btn-primary btn-sm"
+                  className="btn btn-soft btn-sm"
                   onClick={handleDownloadJsonBackup}
                 >
-                  <Download size={14} /> Tải file sao lưu
+                  <Download size={14} /> Sao lưu JSON
                 </button>
                 {canRestoreData ? (
                   <>
@@ -373,6 +399,67 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
               )}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* SQLite Audit Log */}
+      <div className="card">
+        <div className="card-header">
+          <div>
+            <div className="card-title">
+              <ShieldCheck size={17} color="var(--primary)" />
+              <span>Nhật ký Hệ thống SQLite (Audit Log — 20 thao tác gần nhất)</span>
+            </div>
+            <div className="card-subtitle">
+              Ghi nhận tự động mọi thao tác tạo, sửa, xóa, khôi phục hồ sơ và tài khoản vào bảng audit_logs trong SQLite
+            </div>
+          </div>
+        </div>
+
+        <div className="table-wrap">
+          <table className="flat-table">
+            <thead>
+              <tr>
+                <th>Thời gian</th>
+                <th>Nhân sự thực hiện</th>
+                <th>Hành động</th>
+                <th>Mã đối tượng</th>
+                <th>Chi tiết</th>
+              </tr>
+            </thead>
+            <tbody>
+              {auditLogs.slice(0, 20).map((log) => (
+                <tr key={log.id}>
+                  <td className="tabular" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>
+                    {log.timestamp}
+                  </td>
+                  <td style={{ fontWeight: 600 }}>{log.actor_name}</td>
+                  <td>
+                    <span
+                      className={`badge ${
+                        log.action.includes('XOA')
+                          ? 'badge-tb'
+                          : log.action.includes('KHOI_PHUC')
+                            ? 'badge-copd'
+                            : 'badge-other'
+                      }`}
+                    >
+                      {log.action}
+                    </span>
+                  </td>
+                  <td className="tabular">{log.target_id || '—'}</td>
+                  <td style={{ fontSize: 12.5 }}>{log.detail}</td>
+                </tr>
+              ))}
+              {auditLogs.length === 0 && (
+                <tr>
+                  <td colSpan={5} style={{ textAlign: 'center', color: 'var(--text-muted)', padding: 18 }}>
+                    Chưa có nhật ký hệ thống SQLite.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </>

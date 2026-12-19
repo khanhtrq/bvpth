@@ -162,6 +162,23 @@ export interface OutpatientRecord {
   deletedBy?: string;
 }
 
+export interface AuditLogEntry {
+  id: number;
+  timestamp: string;
+  actor_name: string;
+  actor_role: string;
+  action: string;
+  target_id: string | null;
+  detail: string;
+}
+
+export type HospitalFormType =
+  | 'summary'
+  | 'lab_order'
+  | 'tb_dots_card'
+  | 'action_plan'
+  | 'appointment_slip';
+
 export type ActiveTab =
   | 'dashboard'
   | 'reception'

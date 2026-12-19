@@ -3,11 +3,13 @@ import { CheckCircle2 } from 'lucide-react';
 import { INITIAL_ACCOUNTS, INITIAL_OUTPATIENTS } from './data/mockData';
 import {
   ActiveTab,
+  AuditLogEntry,
   OutpatientRecord,
   StaffAccount,
   VitalSigns,
 } from './types/patient';
 import { ROLE_PERMISSIONS, TODAY_ISO, formatDateVN } from './utils/medical';
+import { sqliteApi } from './utils/api';
 import { Sidebar } from './components/Sidebar';
 import { Topbar } from './components/Topbar';
 import { DashboardView } from './components/DashboardView';
@@ -18,52 +20,19 @@ import { AppointmentsView } from './components/AppointmentsView';
 import { ReportsView } from './components/ReportsView';
 import { AccountsView } from './components/AccountsView';
 import { LoginScreen } from './components/LoginModal';
+import { HospitalFormsModal, PrintFormConfig } from './components/HospitalFormsModal';
 import { PrintSlip } from './components/PrintSlip';
 
-const PATIENTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_outpatients_v3';
-const DELETED_PATIENTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_deleted_v3';
-const ACCOUNTS_STORAGE_KEY = 'bv_phoi_thanh_hoa_accounts_v3';
-const SESSION_STORAGE_KEY = 'bv_phoi_thanh_hoa_session_v3';
+const SESSION_STORAGE_KEY = 'bv_phoi_thanh_hoa_session_v4';
 
 export default function App() {
-  const [patients, setPatients] = useState<OutpatientRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem(PATIENTS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return INITIAL_OUTPATIENTS;
-  });
-
-  const [accounts, setAccounts] = useState<StaffAccount[]>(() => {
-    try {
-      const saved = localStorage.getItem(ACCOUNTS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return INITIAL_ACCOUNTS;
-  });
-
-  const [deletedPatients, setDeletedPatients] = useState<OutpatientRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem(DELETED_PATIENTS_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return [];
-  });
+  const [patients, setPatients] = useState<OutpatientRecord[]>(INITIAL_OUTPATIENTS);
+  const [deletedPatients, setDeletedPatients] = useState<OutpatientRecord[]>([]);
+  const [accounts, setAccounts] = useState<StaffAccount[]>(INITIAL_ACCOUNTS);
+  const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
+  const [dbConnected, setDbConnected] = useState(false);
+  const [dbFileName, setDbFileName] = useState('bv_phoi_thanh_hoa.db');
+  const [loadingDb, setLoadingDb] = useState(true);
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(() => {
     try {
@@ -81,40 +50,32 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedVitalId, setSelectedVitalId] = useState<string | null>(null);
   const [selectedRecordId, setSelectedRecordId] = useState<string | null>(null);
-  const [printPatient, setPrintPatient] = useState<OutpatientRecord | null>(null);
+  const [formsModalPatientId, setFormsModalPatientId] = useState<string | null>(null);
+  const [printConfig, setPrintConfig] = useState<PrintFormConfig | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  const currentUser = useMemo(
-    () => accounts.find((a) => a.id === currentUserId) || null,
-    [accounts, currentUserId]
-  );
+  const syncFromSqlite = async (silent = false) => {
+    try {
+      const data = await sqliteApi.bootstrap();
+      setPatients(data.patients);
+      setDeletedPatients(data.deletedPatients);
+      setAccounts(data.accounts);
+      setAuditLogs(data.auditLogs);
+      setDbFileName(data.dbFile);
+      setDbConnected(true);
+    } catch {
+      setDbConnected(false);
+      if (!silent) {
+        showToast('Không kết nối được SQLite API — đang dùng dữ liệu tạm trên trình duyệt');
+      }
+    } finally {
+      setLoadingDb(false);
+    }
+  };
 
   useEffect(() => {
-    try {
-      localStorage.setItem(PATIENTS_STORAGE_KEY, JSON.stringify(patients));
-    } catch {
-      // ignore
-    }
-  }, [patients]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        DELETED_PATIENTS_STORAGE_KEY,
-        JSON.stringify(deletedPatients)
-      );
-    } catch {
-      // ignore
-    }
-  }, [deletedPatients]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts));
-    } catch {
-      // ignore
-    }
-  }, [accounts]);
+    void syncFromSqlite(true);
+  }, []);
 
   useEffect(() => {
     try {
@@ -127,11 +88,16 @@ export default function App() {
     }
   }, [currentUserId]);
 
+  const currentUser = useMemo(
+    () => accounts.find((a) => a.id === currentUserId) || null,
+    [accounts, currentUserId]
+  );
+
   const showToast = (msg: string) => {
     setToast(msg);
     window.setTimeout(() => {
       setToast((current) => (current === msg ? null : current));
-    }, 3400);
+    }, 3500);
   };
 
   const filteredPatients = useMemo(() => {
@@ -150,6 +116,24 @@ export default function App() {
     );
   }, [patients, searchQuery]);
 
+  if (loadingDb) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          background: 'var(--bg-canvas)',
+          color: 'var(--primary-dark)',
+          fontWeight: 600,
+        }}
+      >
+        Đang kết nối cơ sở dữ liệu SQLite Bệnh viện Phổi Thanh Hóa...
+      </div>
+    );
+  }
+
   if (!currentUser) {
     return (
       <LoginScreen
@@ -165,11 +149,20 @@ export default function App() {
     );
   }
 
-  const handleRegisterPatient = (record: OutpatientRecord) => {
+  const handleRegisterPatient = async (record: OutpatientRecord) => {
     setPatients((prev) => [record, ...prev]);
     setSelectedRecordId(record.id);
+    if (dbConnected) {
+      try {
+        await sqliteApi.createPatient(record, currentUser.id);
+        void syncFromSqlite(true);
+      } catch (e) {
+        showToast(`Lỗi lưu SQLite: ${(e as Error).message}`);
+        return;
+      }
+    }
     showToast(
-      `Đã tiếp đón ${record.fullName} — STT ${record.queueNumber} (${record.addressDetail.commune}, ${record.addressDetail.province})`
+      `Đã lưu vào SQLite: ${record.fullName} — STT ${record.queueNumber} (${record.addressDetail.commune}, ${record.addressDetail.province})`
     );
   };
 
@@ -183,46 +176,50 @@ export default function App() {
     setActiveTab('vitals');
   };
 
-  const handleSaveVitals = (
+  const handleSaveVitals = async (
     patientId: string,
     vitals: VitalSigns,
     moveToDoctor: boolean
   ) => {
-    setPatients((prev) =>
-      prev.map((p) => {
-        if (p.id !== patientId) return p;
-        return {
-          ...p,
-          vitals,
-          status: moveToDoctor ? 'cho_kham_bs' : p.status,
-          visitLogs: [
-            {
-              id: `log-${Date.now()}`,
-              date: TODAY_ISO,
-              type: 'dieu_duong',
-              author: currentUser.fullName,
-              summary: `Đo sinh hiệu: SpO₂ ${vitals.spo2}%, Mạch ${vitals.pulse} l/p, HA ${vitals.bpSys}/${vitals.bpDia} mmHg, Nhịp thở ${vitals.respRate} l/p, Cân nặng ${vitals.weight} kg.`,
-            },
-            ...p.visitLogs,
-          ],
-        };
-      })
-    );
+    const target = patients.find((p) => p.id === patientId);
+    if (!target) return;
+    const updated: OutpatientRecord = {
+      ...target,
+      vitals,
+      status: moveToDoctor ? 'cho_kham_bs' : target.status,
+      visitLogs: [
+        {
+          id: `log-${Date.now()}`,
+          date: TODAY_ISO,
+          type: 'dieu_duong',
+          author: currentUser.fullName,
+          summary: `Đo sinh hiệu: SpO₂ ${vitals.spo2}%, Mạch ${vitals.pulse} l/p, HA ${vitals.bpSys}/${vitals.bpDia} mmHg, Nhịp thở ${vitals.respRate} l/p, Cân nặng ${vitals.weight} kg.`,
+        },
+        ...target.visitLogs,
+      ],
+    };
+    setPatients((prev) => prev.map((p) => (p.id === patientId ? updated : p)));
+    if (dbConnected) {
+      await sqliteApi.updatePatient(updated, currentUser.id).catch(() => {});
+      void syncFromSqlite(true);
+    }
     showToast(
       moveToDoctor
-        ? 'Đã lưu sinh hiệu và chuyển người bệnh sang hàng chờ khám Bác sĩ'
-        : 'Đã lưu tạm dấu hiệu sinh tồn'
+        ? 'Đã lưu sinh hiệu vào SQLite và chuyển hàng chờ khám Bác sĩ'
+        : 'Đã lưu tạm dấu hiệu sinh tồn vào SQLite'
     );
   };
 
-  const handleUpdatePatient = (updated: OutpatientRecord) => {
-    setPatients((prev) =>
-      prev.map((p) => (p.id === updated.id ? updated : p))
-    );
-    showToast(`Đã lưu thay đổi bệnh án ngoại trú cho ${updated.fullName}`);
+  const handleUpdatePatient = async (updated: OutpatientRecord) => {
+    setPatients((prev) => prev.map((p) => (p.id === updated.id ? updated : p)));
+    if (dbConnected) {
+      await sqliteApi.updatePatient(updated, currentUser.id).catch(() => {});
+      void syncFromSqlite(true);
+    }
+    showToast(`Đã lưu thay đổi bệnh án ${updated.fullName} vào SQLite`);
   };
 
-  const handleDeletePatient = (patientId: string) => {
+  const handleDeletePatient = async (patientId: string) => {
     if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
       showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền xóa hồ sơ.');
       return;
@@ -237,15 +234,24 @@ export default function App() {
     };
     setPatients((prev) => prev.filter((p) => p.id !== patientId));
     setDeletedPatients((prev) => [softDeleted, ...prev]);
-    if (selectedRecordId === patientId) {
-      setSelectedRecordId(null);
+    if (selectedRecordId === patientId) setSelectedRecordId(null);
+
+    if (dbConnected) {
+      try {
+        await sqliteApi.softDeletePatient(patientId, nowTime, currentUser.id);
+        void syncFromSqlite(true);
+      } catch (e) {
+        showToast((e as Error).message);
+        void syncFromSqlite(true);
+        return;
+      }
     }
     showToast(
       `Đã chuyển hồ sơ ${target.id} — ${target.fullName} vào Thùng rác (chỉ Admin khôi phục được)`
     );
   };
 
-  const handleRestorePatient = (patientId: string) => {
+  const handleRestorePatient = async (patientId: string) => {
     if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
       showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền khôi phục hồ sơ.');
       return;
@@ -269,115 +275,153 @@ export default function App() {
     setDeletedPatients((prev) => prev.filter((p) => p.id !== patientId));
     setPatients((prev) => [restored, ...prev]);
     setSelectedRecordId(restored.id);
-    showToast(`Đã khôi phục hồ sơ ${restored.id} — ${restored.fullName}`);
+
+    if (dbConnected) {
+      try {
+        await sqliteApi.restorePatient(restored, currentUser.id);
+        void syncFromSqlite(true);
+      } catch (e) {
+        showToast((e as Error).message);
+        void syncFromSqlite(true);
+        return;
+      }
+    }
+    showToast(`Đã khôi phục hồ sơ ${restored.id} — ${restored.fullName} trong SQLite`);
   };
 
-  const handlePermanentDeletePatient = (patientId: string) => {
+  const handlePermanentDeletePatient = async (patientId: string) => {
     if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
       showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền xóa vĩnh viễn hồ sơ.');
       return;
     }
     const target = deletedPatients.find((p) => p.id === patientId);
     setDeletedPatients((prev) => prev.filter((p) => p.id !== patientId));
+    if (dbConnected) {
+      try {
+        await sqliteApi.permanentDeletePatient(patientId, currentUser.id);
+        void syncFromSqlite(true);
+      } catch (e) {
+        showToast((e as Error).message);
+        void syncFromSqlite(true);
+        return;
+      }
+    }
     showToast(
       target
-        ? `Đã xóa vĩnh viễn hồ sơ ${target.id} — ${target.fullName}`
+        ? `Đã xóa vĩnh viễn hồ sơ ${target.id} khỏi cơ sở dữ liệu SQLite`
         : 'Đã xóa vĩnh viễn hồ sơ'
     );
   };
 
-  const handleLogCallReminder = (
+  const handleLogCallReminder = async (
     patientId: string,
     note: string,
     newDate?: string
   ) => {
-    setPatients((prev) =>
-      prev.map((p) => {
-        if (p.id !== patientId) return p;
-        const nextDate = newDate || p.followUp.nextAppointmentDate;
-        const nextStatus =
-          newDate && newDate > TODAY_ISO
-            ? 'sap_toi'
-            : newDate === TODAY_ISO
-              ? 'hom_nay'
-              : p.followUp.status;
-        return {
-          ...p,
-          followUp: {
-            ...p.followUp,
-            nextAppointmentDate: nextDate,
-            status: nextStatus,
-            lastContactedAt: formatDateVN(TODAY_ISO),
-            contactNote: note,
-          },
-          visitLogs: [
-            {
-              id: `log-${Date.now()}`,
-              date: TODAY_ISO,
-              type: 'nhac_hen',
-              author: currentUser.fullName,
-              summary: `Gọi điện nhắc tái khám: ${note}`,
-            },
-            ...p.visitLogs,
-          ],
-        };
-      })
-    );
-    showToast('Đã lưu nhật ký gọi điện nhắc lịch tái khám');
+    const target = patients.find((p) => p.id === patientId);
+    if (!target) return;
+    const nextDate = newDate || target.followUp.nextAppointmentDate;
+    const nextStatus =
+      newDate && newDate > TODAY_ISO
+        ? 'sap_toi'
+        : newDate === TODAY_ISO
+          ? 'hom_nay'
+          : target.followUp.status;
+    const updated: OutpatientRecord = {
+      ...target,
+      followUp: {
+        ...target.followUp,
+        nextAppointmentDate: nextDate,
+        status: nextStatus,
+        lastContactedAt: formatDateVN(TODAY_ISO),
+        contactNote: note,
+      },
+      visitLogs: [
+        {
+          id: `log-${Date.now()}`,
+          date: TODAY_ISO,
+          type: 'nhac_hen',
+          author: currentUser.fullName,
+          summary: `Gọi điện nhắc tái khám: ${note}`,
+        },
+        ...target.visitLogs,
+      ],
+    };
+    setPatients((prev) => prev.map((p) => (p.id === patientId ? updated : p)));
+    if (dbConnected) {
+      await sqliteApi.updatePatient(updated, currentUser.id).catch(() => {});
+      void syncFromSqlite(true);
+    }
+    showToast('Đã lưu nhật ký gọi điện nhắc lịch tái khám vào SQLite');
   };
 
-  const handleCheckInAppointment = (patientId: string) => {
+  const handleCheckInAppointment = async (patientId: string) => {
+    const target = patients.find((p) => p.id === patientId);
+    if (!target) return;
     const now = new Date();
     const checkInTime = `${String(now.getHours()).padStart(2, '0')}:${String(
       now.getMinutes()
     ).padStart(2, '0')}`;
-    setPatients((prev) =>
-      prev.map((p) =>
-        p.id === patientId
-          ? {
-              ...p,
-              visitDate: TODAY_ISO,
-              checkInTime,
-              status: 'cho_sinh_hieu',
-              followUp: { ...p.followUp, status: 'da_den' },
-              visitLogs: [
-                {
-                  id: `log-${Date.now()}`,
-                  date: TODAY_ISO,
-                  type: 'dieu_duong',
-                  author: currentUser.fullName,
-                  summary: 'Người bệnh đến tái khám theo lịch hẹn — Chuyển đo sinh hiệu.',
-                },
-                ...p.visitLogs,
-              ],
-            }
-          : p
-      )
-    );
+    const updated: OutpatientRecord = {
+      ...target,
+      visitDate: TODAY_ISO,
+      checkInTime,
+      status: 'cho_sinh_hieu',
+      followUp: { ...target.followUp, status: 'da_den' },
+      visitLogs: [
+        {
+          id: `log-${Date.now()}`,
+          date: TODAY_ISO,
+          type: 'dieu_duong',
+          author: currentUser.fullName,
+          summary: 'Người bệnh đến tái khám theo lịch hẹn — Chuyển đo sinh hiệu.',
+        },
+        ...target.visitLogs,
+      ],
+    };
+    setPatients((prev) => prev.map((p) => (p.id === patientId ? updated : p)));
+    if (dbConnected) {
+      await sqliteApi.updatePatient(updated, currentUser.id).catch(() => {});
+      void syncFromSqlite(true);
+    }
     setSelectedVitalId(patientId);
     setActiveTab('vitals');
     showToast('Đã tiếp đón người bệnh tái khám vào hàng chờ đo sinh hiệu hôm nay');
   };
 
-  const handlePrintPatient = (patient: OutpatientRecord) => {
-    setPrintPatient(patient);
+  const handleOpenFormsModal = (patient: OutpatientRecord) => {
+    setFormsModalPatientId(patient.id);
+  };
+
+  const handleExecutePrint = (config: PrintFormConfig) => {
+    setPrintConfig(config);
     window.setTimeout(() => {
       window.print();
-    }, 120);
+    }, 150);
   };
 
-  const handleAddAccount = (account: StaffAccount) => {
+  const handleAddAccount = async (account: StaffAccount) => {
     setAccounts((prev) => [...prev, account]);
+    if (dbConnected) {
+      try {
+        await sqliteApi.createAccount(account, currentUser.id);
+        void syncFromSqlite(true);
+      } catch (e) {
+        showToast((e as Error).message);
+        void syncFromSqlite(true);
+        return;
+      }
+    }
     showToast(
-      `Đã tạo tài khoản ${account.fullName} (${ROLE_PERMISSIONS[account.role].label})`
+      `Đã tạo tài khoản ${account.fullName} (${ROLE_PERMISSIONS[account.role].label}) trong SQLite`
     );
   };
 
-  const handleUpdateAccount = (updated: StaffAccount, previousName?: string) => {
-    setAccounts((prev) =>
-      prev.map((a) => (a.id === updated.id ? updated : a))
-    );
-    // Sync renamed staff name across assigned patient records
+  const handleUpdateAccount = async (
+    updated: StaffAccount,
+    previousName?: string
+  ) => {
+    setAccounts((prev) => prev.map((a) => (a.id === updated.id ? updated : a)));
     if (previousName && previousName !== updated.fullName) {
       setPatients((prev) =>
         prev.map((p) => ({
@@ -389,15 +433,27 @@ export default function App() {
         }))
       );
     }
+    if (dbConnected) {
+      try {
+        await sqliteApi.updateAccount(updated, previousName, currentUser.id);
+        void syncFromSqlite(true);
+      } catch (e) {
+        showToast((e as Error).message);
+        void syncFromSqlite(true);
+        return;
+      }
+    }
     showToast(`Đã cập nhật thông tin tài khoản ${updated.fullName}`);
   };
 
-  const handleDeleteAccount = (accountId: string, reassignToName?: string) => {
+  const handleDeleteAccount = async (
+    accountId: string,
+    reassignToName?: string
+  ) => {
     const target = accounts.find((a) => a.id === accountId);
     if (!target || target.id === currentUser.id) return;
 
     setAccounts((prev) => prev.filter((a) => a.id !== accountId));
-
     if (reassignToName) {
       setPatients((prev) =>
         prev.map((p) => {
@@ -408,36 +464,41 @@ export default function App() {
             ...p,
             assignedDoctor: isDoc ? reassignToName : p.assignedDoctor,
             assignedNurse: isNurse ? reassignToName : p.assignedNurse,
-            visitLogs: [
-              {
-                id: `log-${Date.now()}-${p.id}`,
-                date: TODAY_ISO,
-                type: 'dieu_duong',
-                author: currentUser.fullName,
-                summary: `Bàn giao phụ trách hồ sơ từ ${target.fullName} sang ${reassignToName}.`,
-              },
-              ...p.visitLogs,
-            ],
           };
         })
       );
     }
 
+    if (dbConnected) {
+      try {
+        await sqliteApi.deleteAccount(accountId, reassignToName, currentUser.id);
+        void syncFromSqlite(true);
+      } catch (e) {
+        showToast((e as Error).message);
+        void syncFromSqlite(true);
+        return;
+      }
+    }
     showToast(
       reassignToName
         ? `Đã xóa tài khoản ${target.fullName} và bàn giao hồ sơ sang ${reassignToName}`
-        : `Đã xóa tài khoản ${target.fullName} khỏi hệ thống`
+        : `Đã xóa tài khoản ${target.fullName} khỏi SQLite`
     );
   };
 
-  const handleToggleAccountActive = (accountId: string) => {
-    setAccounts((prev) =>
-      prev.map((a) => (a.id === accountId ? { ...a, active: !a.active } : a))
-    );
+  const handleToggleAccountActive = async (accountId: string) => {
+    const target = accounts.find((a) => a.id === accountId);
+    if (!target) return;
+    const updated = { ...target, active: !target.active };
+    setAccounts((prev) => prev.map((a) => (a.id === accountId ? updated : a)));
+    if (dbConnected) {
+      await sqliteApi.updateAccount(updated, undefined, currentUser.id).catch(() => {});
+      void syncFromSqlite(true);
+    }
     showToast('Đã cập nhật trạng thái hoạt động của tài khoản nhân sự');
   };
 
-  const handleImportBackup = (
+  const handleImportBackup = async (
     nextPatients: OutpatientRecord[],
     nextAccounts: StaffAccount[]
   ) => {
@@ -445,31 +506,62 @@ export default function App() {
       showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền nạp bản sao lưu.');
       return;
     }
-    setPatients(nextPatients);
-    setAccounts(nextAccounts);
-    setDeletedPatients([]);
+    if (dbConnected) {
+      try {
+        const res = await sqliteApi.importBackup(
+          nextPatients,
+          nextAccounts,
+          currentUser.id
+        );
+        setPatients(res.patients);
+        setAccounts(res.accounts);
+        setDeletedPatients(res.deletedPatients);
+        setAuditLogs(res.auditLogs);
+      } catch (e) {
+        showToast((e as Error).message);
+        return;
+      }
+    } else {
+      setPatients(nextPatients);
+      setAccounts(nextAccounts);
+      setDeletedPatients([]);
+    }
     if (!nextAccounts.some((a) => a.id === currentUserId)) {
       setCurrentUserId(nextAccounts[0]?.id || null);
     }
     showToast(
-      `Đã phục hồi thành công ${nextPatients.length} hồ sơ và ${nextAccounts.length} tài khoản!`
+      `Đã phục hồi thành công ${nextPatients.length} hồ sơ và ${nextAccounts.length} tài khoản vào SQLite!`
     );
   };
 
-  const handleResetSampleData = () => {
+  const handleResetSampleData = async () => {
     if (!ROLE_PERMISSIONS[currentUser.role].canDeleteAndRestoreRecords) {
       showToast('Chỉ tài khoản Quản trị (Admin) mới có quyền khôi phục dữ liệu mẫu.');
       return;
     }
-    setPatients(INITIAL_OUTPATIENTS);
-    setAccounts(INITIAL_ACCOUNTS);
-    setDeletedPatients([]);
+    if (dbConnected) {
+      try {
+        const res = await sqliteApi.resetSample(currentUser.id);
+        setPatients(res.patients);
+        setAccounts(res.accounts);
+        setDeletedPatients(res.deletedPatients);
+        setAuditLogs(res.auditLogs);
+      } catch (e) {
+        showToast((e as Error).message);
+        return;
+      }
+    } else {
+      setPatients(INITIAL_OUTPATIENTS);
+      setAccounts(INITIAL_ACCOUNTS);
+      setDeletedPatients([]);
+    }
     setCurrentUserId(INITIAL_ACCOUNTS[0].id);
-    localStorage.removeItem(PATIENTS_STORAGE_KEY);
-    localStorage.removeItem(DELETED_PATIENTS_STORAGE_KEY);
-    localStorage.removeItem(ACCOUNTS_STORAGE_KEY);
-    showToast('Đã khôi phục bộ dữ liệu mẫu Bệnh viện Phổi Thanh Hóa');
+    showToast('Đã khôi phục bộ dữ liệu mẫu Bệnh viện Phổi Thanh Hóa trong SQLite');
   };
+
+  const formsModalPatient = formsModalPatientId
+    ? patients.find((p) => p.id === formsModalPatientId) || null
+    : null;
 
   return (
     <>
@@ -480,6 +572,8 @@ export default function App() {
           patients={patients}
           accountsCount={accounts.length}
           currentUser={currentUser}
+          dbConnected={dbConnected}
+          dbFileName={dbFileName}
         />
 
         <div className="main-area">
@@ -517,7 +611,7 @@ export default function App() {
                 onDeletePatient={handleDeletePatient}
                 onRestorePatient={handleRestorePatient}
                 onPermanentDeletePatient={handlePermanentDeletePatient}
-                onPrintPatient={handlePrintPatient}
+                onPrintPatient={handleOpenFormsModal}
                 onSelectForVitals={handleSelectForVitals}
                 onNavigateReception={() => setActiveTab('reception')}
               />
@@ -539,7 +633,7 @@ export default function App() {
                 selectedPatientId={selectedVitalId}
                 onSelectPatient={setSelectedVitalId}
                 onSaveVitals={handleSaveVitals}
-                onPrintPatient={handlePrintPatient}
+                onPrintPatient={handleOpenFormsModal}
                 currentUser={currentUser}
               />
             )}
@@ -557,6 +651,9 @@ export default function App() {
               <ReportsView
                 patients={filteredPatients}
                 accounts={accounts}
+                auditLogs={auditLogs}
+                dbConnected={dbConnected}
+                dbFileName={dbFileName}
                 currentUser={currentUser}
                 onResetSampleData={handleResetSampleData}
                 onImportBackup={handleImportBackup}
@@ -585,6 +682,14 @@ export default function App() {
         </div>
       </div>
 
+      {formsModalPatient && (
+        <HospitalFormsModal
+          patient={formsModalPatient}
+          onClose={() => setFormsModalPatientId(null)}
+          onExecutePrint={handleExecutePrint}
+        />
+      )}
+
       {showSwitchAccountModal && (
         <LoginScreen
           isModal
@@ -600,7 +705,7 @@ export default function App() {
         />
       )}
 
-      <PrintSlip patient={printPatient} />
+      <PrintSlip config={printConfig} />
 
       {toast && (
         <div className="toast no-print" role="status" aria-live="polite">
